@@ -264,7 +264,8 @@ function encuadre() {
   const base = on.length ? on : cuerdas.filter((o) => o.nivel === 1);
   const m = VIT ? 2 * SP : 0.8;
   let xa = Math.min(...base.map((o) => o.top.x)) - m, xb = Math.max(...base.map((o) => o.top.x)) + m;
-  if (xb - xa > 90 * SP) xb = xa + 90 * SP;
+  const maxAncho = (camera.aspect < 1 ? 30 : 90) * SP;
+  if (xb - xa > maxAncho) xb = xa + maxAncho;
   if (!VIT) xa -= 2.6;
   const yTop = 1.6, last = filas[filas.length - 1], yBot = last.y - last.L - (VIT ? 0.8 : 2.4);
   st.target.set((xa + xb) / 2, (yTop + yBot) / 2, 0);
