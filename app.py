@@ -9,6 +9,7 @@ import streamlit as st
 import quipu_core as qc
 import viz
 import theme
+import taller
 
 st.set_page_config(page_title="Quipus: ¿coincidencia real o casual?", page_icon="🪢", layout="wide")
 
@@ -88,7 +89,7 @@ c2.metric(f"Compatibles (±{tol_pct}%)", int(corpus.compatible.sum()))
 c3.metric("Mejor candidato", top5.iloc[0].quipu_id if len(top5) else "—")
 c4.metric("Modo", "completo" if mode == "completo" else "ventana libre")
 
-tab_r, tab_v, tab_d, tab_c = st.tabs(["Ranking", "Visor de quipus", "Detector de casualidad", "Conclusiones"])
+tab_r, tab_v, tab_d, tab_c, tab_t = st.tabs(["Ranking", "Visor de quipus", "Detector de casualidad", "Conclusiones", "Taller del quipucamayoc"])
 
 # ---------------------------------------------------------------- ranking
 with tab_r:
@@ -258,3 +259,109 @@ with tab_c:
 """)
     st.caption("Uso de IA: el código, los textos y los gráficos se desarrollaron con ayuda de Claude (Anthropic); "
                "el método y las decisiones fueron revisados por el equipo. Ver README.")
+
+# ---------------------------------------------------------------- taller
+with tab_t:
+    st.subheader("Taller del quipucamayoc: anuda tu propio quipu")
+    st.markdown("Los khipukamayuq guardaban números en cuerdas con un sistema **decimal**. Aquí puedes "
+                "registrar tus propios datos paso a paso y luego intentar leer un quipu tú mismo.")
+    modo_t = st.segmented_control("¿Qué quieres hacer?", ["Construir mi quipu", "Reto: lee el quipu"],
+                                  default="Construir mi quipu")
+    theme.divider(st)
+
+    if modo_t == "Construir mi quipu":
+        # Paso 1
+        st.markdown("### Paso 1 · ¿Qué quieres registrar?")
+        PLANTILLAS = {
+            "Mi edad y mi familia": [("Mi edad", 27, "Marrón claro (alpaca)"), ("Personas en casa", 5, "Azul índigo"),
+                                      ("Hermanos", 2, "Rojo (cochinilla)")],
+            "Una fecha": [("Día", 29, "Blanco (algodón)"), ("Mes", 11, "Amarillo"), ("Año", 2026, "Rojo (cochinilla)")],
+            "Como en Huánuco: servicios": [("Cultivar", 800, "Blanco (algodón)"), ("Construir", 700, "Marrón oscuro"),
+                                            ("Tejer", 500, "Marrón claro (alpaca)")],
+            "Empiezo de cero": [("Cuerda 1", 1, "Blanco (algodón)")],
+        }
+        plantilla = st.radio("Elige una idea (luego puedes cambiar todo)", list(PLANTILLAS), horizontal=True)
+        if st.session_state.get("_plantilla") != plantilla:
+            st.session_state._plantilla = plantilla
+            st.session_state.cuerdas = [dict(etiqueta=e, valor=v, color=c) for e, v, c in PLANTILLAS[plantilla]]
+        cuerdas = st.session_state.cuerdas
+
+        # Paso 2
+        st.markdown("### Paso 2 · Escribe tus números y elige colores")
+        st.caption("Cada cuerda colgante guarda un número entre 0 y 9.999. El color sirve para distinguir de qué trata cada cuerda.")
+        for i, c in enumerate(cuerdas):
+            a, b, d, e = st.columns([3, 2, 3, 1])
+            c["etiqueta"] = a.text_input("Qué registra", c["etiqueta"], key=f"et{i}{plantilla}", max_chars=18)
+            c["valor"] = int(b.number_input("Número", 0, 9999, int(c["valor"]), key=f"va{i}{plantilla}"))
+            c["color"] = d.selectbox("Color", list(taller.COLORES), list(taller.COLORES).index(c["color"]),
+                                     key=f"co{i}{plantilla}")
+            e.write(""); e.write("")
+            if e.button("✕", key=f"del{i}{plantilla}", help="Quitar esta cuerda", disabled=len(cuerdas) == 1):
+                cuerdas.pop(i); st.rerun()
+        if st.button("＋ Añadir cuerda", disabled=len(cuerdas) >= 8):
+            cuerdas.append(dict(etiqueta=f"Cuerda {len(cuerdas) + 1}", valor=1, color="Blanco (algodón)"))
+            st.rerun()
+
+        # Paso 3
+        st.markdown("### Paso 3 · Mira cómo se convierte en nudos")
+        c1, c2, c3 = st.columns(3)
+        c1.markdown("**Nudos simples** ●  \nPara millares, centenas y decenas: tantos nudos como la cifra.")
+        c2.markdown("**Nudo largo** ▮  \nSólo en las unidades: tantas vueltas como la cifra (2 a 9).")
+        c3.markdown("**Nudo en ocho** 8  \nSólo para el 1 de las unidades. El **cero** es un espacio vacío.")
+        for c in cuerdas:
+            st.markdown(f"- **{c['etiqueta']} = {c['valor']:,}**".replace(",", ".") + f" → {taller.explicar(c['valor'])}")
+
+        # Paso 4
+        st.markdown("### Paso 4 · ¿Agregas una cuerda de total?")
+        total_on = st.toggle("Sí, añadir una cuerda que sume todas (como hacían los contadores inca)", True)
+        tot = sum(c["valor"] for c in cuerdas)
+        if total_on and tot > 9999:
+            st.warning("El total pasa de 9.999: no cabe en una cuerda de este taller, así que no la dibujo.")
+        # Paso 5
+        st.markdown("### Paso 5 · Tu quipu")
+        dib = [dict(etiqueta=c["etiqueta"], valor=c["valor"], color=taller.COLORES[c["color"]]) for c in cuerdas]
+        if total_on and tot <= 9999:
+            dib.append(dict(etiqueta="Total", valor=tot, color="W", total=True))
+        nombre = st.text_input("Ponle nombre a tu quipu", "Mi quipu")
+        fig_t = taller.dibujar(dib, nombre)
+        st.plotly_chart(fig_t, width="stretch")
+        st.caption("Pasa el cursor sobre una cuerda para ver cómo se lee. Con el ícono de cámara del gráfico la guardas como imagen.")
+        d1, d2 = st.columns(2)
+        d1.download_button("⬇ Descargar mi quipu (página interactiva)", fig_t.to_html(include_plotlyjs="cdn"),
+                           file_name="mi_quipu.html", mime="text/html")
+        d2.download_button("⬇ Descargar los datos (mismo formato que el corpus)",
+                           taller.tabla(dib).to_csv(index=False).encode("utf-8-sig"),
+                           file_name="mi_quipu.csv", mime="text/csv")
+
+    else:
+        st.markdown("### Reto · ¿Qué número guarda cada cuerda?")
+        st.markdown("Mira los nudos de arriba hacia abajo: **millares, centenas, decenas y unidades**. "
+                    "Escribe tu respuesta y comprueba.")
+        nivel = st.radio("Dificultad", ["Fácil (hasta 99)", "Medio (hasta 999)", "Difícil (hasta 9.999)"], horizontal=True)
+        tope = {"F": 99, "M": 999, "D": 9999}[nivel[0]]
+        if st.session_state.get("_nivel") != nivel or "reto" not in st.session_state:
+            st.session_state._nivel = nivel
+            st.session_state.reto = None
+        if st.button("🎲 Nuevo quipu") or st.session_state.reto is None:
+            rng = np.random.default_rng()
+            st.session_state.reto = [int(v) for v in rng.integers(1, tope + 1, 3)]
+            st.session_state.reto_id = int(rng.integers(1e9))
+        reto = st.session_state.reto
+        cols_r = ["RM", "AB", "PB"]
+        dib = [dict(etiqueta=f"Cuerda {chr(65 + i)}", valor=v, color=cols_r[i]) for i, v in enumerate(reto)]
+        st.plotly_chart(taller.dibujar(dib, "", mostrar_numeros=False), width="stretch")
+        with st.form(f"reto{st.session_state.reto_id}"):
+            cs = st.columns(3)
+            resp = [cs[i].number_input(f"Cuerda {chr(65 + i)}", 0, 9999, 0, key=f"r{i}{st.session_state.reto_id}")
+                    for i in range(3)]
+            ok = st.form_submit_button("Comprobar")
+        if ok:
+            aciertos = sum(int(a == b) for a, b in zip(resp, reto))
+            if aciertos == 3:
+                st.success("¡3 de 3! Ya lees quipus como un khipukamayuq. 🎉")
+                st.balloons()
+            else:
+                st.warning(f"{aciertos} de 3. Revisa la explicación y vuelve a intentarlo, o pide un nuevo quipu.")
+            for i, (a, b) in enumerate(zip(resp, reto)):
+                st.markdown(f"{'✅' if a == b else '❌'} **Cuerda {chr(65 + i)} = {b:,}**".replace(",", ".")
+                            + f" (dijiste {a:,}) → {taller.explicar(b)}".replace(",", "."))

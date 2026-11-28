@@ -28,6 +28,14 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
 
 **Respuesta:** con los datos actuales, las coincidencias con la regla de dos bloques de 2.000 son compatibles con el azar. Para reconocer el «género» de Huánuco hace falta una firma más rica (subdivisiones 800 + 700 + 500, series de color).
 
+## Ideas y aportes del equipo
+Además del análisis base (suma por grupos, corte en dos bloques, puntaje y permutaciones, probado primero en Colab), estas ideas son propuestas del equipo para que la solución sea útil y cercana a quien la use:
+
+- **App visual como valor agregado:** no quedarnos en un notebook; mostrar cada quipu dibujado (cuerda principal, colgantes con sus colores reales y subsidiarias) y la evidencia a favor y en contra en una sola herramienta que cualquiera pueda abrir.
+- **Diseño alusivo a la cultura que creó los quipus:** paleta de tintes andinos (cochinilla, ocre, índigo, lana de alpaca), franjas geométricas inspiradas en los tocapus y una tipografía de aire ancestral (Alegreya).
+- **Filtros en el ranking:** búsqueda por ID o alias, procedencia, museo, sólo compatibles, % máximo de vacíos y puntaje mínimo, para que un arqueólogo llegue rápido a los candidatos que le interesan.
+- **Taller del quipucamayoc:** un módulo interactivo y guiado paso a paso para **construir un quipu propio** (elegir qué registrar, ver cómo cada cifra se convierte en nudos simples, largos o en ocho, elegir colores, añadir una cuerda de total y descargar el resultado) y para **leer un quipu** como reto, adivinando los números a partir de los nudos.
+
 ## Método
 1. Colgantes = cuerdas con `okr_level == 1`, en el orden registrado **dentro de cada ficha** (`record_index`).
 2. Se suman por grupo (`okr_group_id`); los grupos se ordenan por su posición.
@@ -72,12 +80,13 @@ jupyter notebook notebook/analisis_quipu.ipynb   # el análisis (requiere ademá
 |---|---|
 | `quipu_core.py` | Descarga y verifica los datos; búsqueda de bloques; puntaje; mezclas; prueba global; colores |
 | `viz.py` | Dibujo del quipu (cuerda principal, colgantes con colores reales, subsidiarias, bloques) y gráficos |
-| `app.py` | App Streamlit: ranking en vivo con filtros, visor, detector de casualidad, conclusiones |
+| `app.py` | App Streamlit: ranking en vivo con filtros, visor, detector de casualidad, conclusiones y taller |
+| `taller.py` | Taller del quipucamayoc: convierte números en nudos, dibuja el quipu del usuario y genera retos de lectura |
 | `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
 
 ## Uso de IA
-Usamos **Claude (Anthropic)** para escribir la mayor parte del código (`quipu_core.py`, `viz.py`, `app.py`, el notebook) y de los textos, a partir del método que el equipo había probado antes en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones). Claude también propuso las mejoras (ventana libre, control positivo, curva de objetivos, corrección por comparaciones múltiples). El equipo revisó los resultados, comprobó que reproducen los del Colab original y puede explicar cada módulo.
+Usamos **Claude (Anthropic)** como asistente de programación. Claude escribió la mayor parte del código (`quipu_core.py`, `viz.py`, `app.py`, `theme.py`, `taller.py` y el notebook) y de los textos, a partir del método que el equipo había probado antes en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones) y de las ideas del equipo descritas arriba (app visual, diseño andino, filtros y taller). Claude también propuso las mejoras metodológicas (ventana libre, control positivo, curva de objetivos y corrección por comparaciones múltiples). El equipo revisó los resultados, comprobó que reproducen los del Colab original y puede explicar cada módulo.
 
 ## Créditos y licencia
 Datos: [Open Quipu](https://github.com/open-quipu/quipus) (MIT), basado en [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748). Modelo etnohistórico: Alejo Rojas. Código bajo licencia MIT.
