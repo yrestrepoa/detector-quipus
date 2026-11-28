@@ -7,10 +7,13 @@ import plotly.graph_objects as go
 
 import quipu_core as qc
 
-B1 = "rgba(0,137,123,0.16)"   # bloque 1 (verde azulado)
-B2 = "rgba(230,126,34,0.18)"  # bloque 2 (naranja)
-B1_LINE, B2_LINE = "#00897b", "#e67e22"
-MAIN = "#c8a165"               # cuerda principal (algodón crudo)
+B1 = "rgba(46,63,110,0.13)"    # bloque 1 (índigo)
+B2 = "rgba(196,138,44,0.20)"   # bloque 2 (ocre)
+B1_LINE, B2_LINE = "#2e3f6e", "#a1401f"
+MAIN = "#b8935a"               # cuerda principal (algodón crudo)
+FONT = dict(family="Alegreya Sans, Segoe UI, sans-serif", color="#2b1d14", size=13)
+BAR = "#b7a48a"     # barras de las mezclas (lana de alpaca)
+REAL = "#a1401f"    # valor real (terracota)
 
 
 def _seg_traces(segs: dict, width: float):
@@ -121,7 +124,7 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
                              hovertext=ht, hoverinfo="text", showlegend=False))
     if missing_x:
         fig.add_trace(go.Scatter(x=missing_x, y=missing_y, mode="text", text=["∅"] * len(missing_x),
-                                 textfont=dict(color="#c0392b", size=13), hoverinfo="skip", showlegend=False))
+                                 textfont=dict(color=REAL, size=13), hoverinfo="skip", showlegend=False))
     if show_values is None:
         show_values = n <= 70
     if show_values:
@@ -129,7 +132,7 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
                                  text=["" if np.isnan(v) else f"{v:.0f}" for v in qa.values],
                                  textfont=dict(size=10, color="#555"), hoverinfo="skip", showlegend=False))
     fig.update_layout(title=title, height=470, margin=dict(l=10, r=10, t=50, b=10),
-                      plot_bgcolor="#fbf8f1", paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="#fbf6ec", paper_bgcolor="rgba(0,0,0,0)", font=FONT,
                       xaxis=dict(visible=False), yaxis=dict(visible=False, range=[-maxL - 1, 3.2]),
                       hoverlabel=dict(bgcolor="white"))
     return fig
@@ -137,32 +140,32 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
 
 def perm_histogram(perm: np.ndarray, real: float, p: float, title="") -> go.Figure:
     fig = go.Figure()
-    fig.add_trace(go.Histogram(x=perm, nbinsx=40, marker_color="#9fa8b3", name="Mezclas al azar"))
-    fig.add_vline(x=real, line=dict(color="#c0392b", width=3),
+    fig.add_trace(go.Histogram(x=perm, nbinsx=40, marker_color=BAR, name="Mezclas al azar"))
+    fig.add_vline(x=real, line=dict(color=REAL, width=3),
                   annotation=dict(text=f"<b>Orden real</b><br>error {real:,.0f}".replace(",", "."),
-                                  font=dict(color="#c0392b")))
+                                  font=dict(color=REAL)))
     fig.update_layout(title=title or f"Valor p = {p:.3f}", height=360, bargap=0.05,
                       xaxis_title="Error del mejor corte (menor = más parecido a 2.000 | 2.000)",
                       yaxis_title="Nº de mezclas", margin=dict(l=10, r=10, t=50, b=10),
-                      plot_bgcolor="white", showlegend=False)
+                      plot_bgcolor="#fffaf2", paper_bgcolor="rgba(0,0,0,0)", font=FONT, showlegend=False)
     return fig
 
 
 def global_hist(null_col: np.ndarray, real: int, tol: float, p: float) -> go.Figure:
     lo, hi = int(null_col.min()), int(max(null_col.max(), real))
     fig = go.Figure(go.Histogram(x=null_col, xbins=dict(start=lo - 0.5, end=hi + 0.5, size=1),
-                                 marker_color="#9fa8b3"))
-    fig.add_vline(x=real, line=dict(color="#c0392b", width=3),
-                  annotation=dict(text=f"<b>Real: {real}</b>", font=dict(color="#c0392b")))
+                                 marker_color=BAR))
+    fig.add_vline(x=real, line=dict(color=REAL, width=3),
+                  annotation=dict(text=f"<b>Real: {real}</b>", font=dict(color=REAL)))
     fig.update_layout(title=f"±{tol:.0%} · valor p = {p:.2f}", height=280, margin=dict(l=10, r=10, t=45, b=10),
-                      xaxis_title="Quipus compatibles", yaxis_title="Mezclas", plot_bgcolor="white", showlegend=False)
+                      xaxis_title="Quipus compatibles", yaxis_title="Mezclas", plot_bgcolor="#fffaf2", paper_bgcolor="rgba(0,0,0,0)", font=FONT, showlegend=False)
     return fig
 
 
 def target_curve_fig(df: pd.DataFrame, target: float) -> go.Figure:
-    fig = go.Figure(go.Scatter(x=df.objetivo, y=df.compatibles, mode="lines", line=dict(color="#34495e", width=2)))
-    fig.add_vline(x=target, line=dict(color="#c0392b", dash="dash"),
-                  annotation=dict(text=f"objetivo {target:,.0f}".replace(",", "."), font=dict(color="#c0392b")))
-    fig.update_layout(height=320, margin=dict(l=10, r=10, t=30, b=10), plot_bgcolor="white",
+    fig = go.Figure(go.Scatter(x=df.objetivo, y=df.compatibles, mode="lines", line=dict(color="#2e3f6e", width=2.5)))
+    fig.add_vline(x=target, line=dict(color=REAL, dash="dash"),
+                  annotation=dict(text=f"objetivo {target:,.0f}".replace(",", "."), font=dict(color=REAL)))
+    fig.update_layout(height=320, margin=dict(l=10, r=10, t=30, b=10), plot_bgcolor="#fffaf2", paper_bgcolor="rgba(0,0,0,0)", font=FONT,
                       xaxis_title="Objetivo por bloque", yaxis_title="Quipus compatibles")
     return fig

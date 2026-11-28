@@ -72,7 +72,8 @@ jupyter notebook notebook/analisis_quipu.ipynb   # el análisis (requiere ademá
 |---|---|
 | `quipu_core.py` | Descarga y verifica los datos; búsqueda de bloques; puntaje; mezclas; prueba global; colores |
 | `viz.py` | Dibujo del quipu (cuerda principal, colgantes con colores reales, subsidiarias, bloques) y gráficos |
-| `app.py` | App Streamlit: ranking en vivo, visor, detector de casualidad, conclusiones |
+| `app.py` | App Streamlit: ranking en vivo con filtros, visor, detector de casualidad, conclusiones |
+| `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
 
 ## Uso de IA

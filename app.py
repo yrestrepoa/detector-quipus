@@ -8,6 +8,7 @@ import streamlit as st
 
 import quipu_core as qc
 import viz
+import theme
 
 st.set_page_config(page_title="Quipus: ¿coincidencia real o casual?", page_icon="🪢", layout="wide")
 
@@ -49,7 +50,7 @@ meta = quipus.set_index("quipu_id")
 fmt = lambda x: "—" if pd.isna(x) else f"{x:,.0f}".replace(",", ".")
 
 # ---------------------------------------------------------------- barra lateral
-st.sidebar.title("🪢 Ajustes")
+st.sidebar.title("Ajustes")
 target = st.sidebar.slider("Objetivo por bloque", 500, 8000, 2000, 50,
                            help="El modelo de Huánuco (1549) espera dos bloques de 2.000.")
 tol_pct = st.sidebar.slider("Tolerancia (± %)", 1, 30, 10, 1,
@@ -72,18 +73,22 @@ corpus.index += 1
 top5 = corpus.head(5)
 
 # ---------------------------------------------------------------- encabezado
-st.title("¿Coincidencia real o casual?")
+theme.header(st)
 st.markdown(
     "En **1549** los chupaychos de **Huánuco** declararon sus servicios al Inca. El modelo del hackatón "
     "propone que ese registro se ordenó en **dos bloques de 2.000**. Esta app busca quipus del corpus con esa "
     "estructura… **y luego comprueba si el parecido aparecería igual por puro azar.**")
+st.markdown('<div class="nota">Los <b>khipu</b> eran registros de cuerdas anudadas que se usaban en los Andes; '
+            'los <b>khipukamayuq</b> eran los especialistas que los anudaban y leían. Cada nudo guarda un número '
+            'en base diez; los colores ayudaban a distinguir categorías.</div>', unsafe_allow_html=True)
+st.write("")
 c1, c2, c3, c4 = st.columns(4)
 c1.metric("Quipus evaluados", len(corpus))
 c2.metric(f"Compatibles (±{tol_pct}%)", int(corpus.compatible.sum()))
 c3.metric("Mejor candidato", top5.iloc[0].quipu_id if len(top5) else "—")
 c4.metric("Modo", "completo" if mode == "completo" else "ventana libre")
 
-tab_r, tab_v, tab_d, tab_c = st.tabs(["🏆 Ranking", "🪢 Visor de quipus", "🎲 Detector de casualidad", "📜 Conclusiones"])
+tab_r, tab_v, tab_d, tab_c = st.tabs(["Ranking", "Visor de quipus", "Detector de casualidad", "Conclusiones"])
 
 # ---------------------------------------------------------------- ranking
 with tab_r:
@@ -96,9 +101,29 @@ with tab_r:
     show.insert(2, "museo", show.quipu_id.map(meta.museum).fillna(""))
     show["pct_vacios"] = (show.pct_vacios * 100).round(1)
     show = show.drop(columns=["g_ini", "g_corte", "g_fin"])
-    only = st.checkbox("Mostrar sólo los compatibles", False)
+    show.insert(1, "alias", show.quipu_id.map(meta.alias).fillna(""))
+    with st.expander("Filtros", expanded=True):
+        f1, f2, f3 = st.columns([2, 2, 2])
+        txt = f1.text_input("Buscar por ID o alias", placeholder="ej. QU0152 o AS156")
+        procs = f2.multiselect("Procedencia", sorted(show.procedencia.unique()), placeholder="Todas")
+        museos = f3.multiselect("Museo", sorted(m for m in show.museo.unique() if m), placeholder="Todos")
+        f4, f5, f6 = st.columns([2, 2, 2])
+        only = f4.toggle("Sólo compatibles", False)
+        max_vac = f5.slider("% de vacíos máximo", 0, 100, 100, 5)
+        min_pts = f6.slider("Puntaje mínimo", 0.0, 1.0, 0.0, 0.05, help="0 = sin filtro (hay puntajes negativos cuando el error es muy grande)")
+    if txt:
+        t = txt.strip().lower()
+        show = show[show.quipu_id.str.lower().str.contains(t, regex=False) | show.alias.str.lower().str.contains(t, regex=False)]
+    if procs:
+        show = show[show.procedencia.isin(procs)]
+    if museos:
+        show = show[show.museo.isin(museos)]
     if only:
         show = show[show.compatible]
+    show = show[show.pct_vacios <= max_vac]
+    if min_pts > 0:
+        show = show[show.puntaje >= min_pts]
+    st.caption(f"{len(show)} quipus cumplen los filtros (se muestran hasta 200).")
     st.dataframe(show.head(200), width="stretch", height=430,
                  column_config={"puntaje": st.column_config.ProgressColumn("puntaje", min_value=0, max_value=1, format="%.3f"),
                                 "pct_vacios": st.column_config.NumberColumn("% vacíos", format="%.1f"),
