@@ -1,0 +1,168 @@
+"""viz.py — Dibujos con Plotly (los usa la app y el notebook)."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import plotly.graph_objects as go
+
+import quipu_core as qc
+
+B1 = "rgba(0,137,123,0.16)"   # bloque 1 (verde azulado)
+B2 = "rgba(230,126,34,0.18)"  # bloque 2 (naranja)
+B1_LINE, B2_LINE = "#00897b", "#e67e22"
+MAIN = "#c8a165"               # cuerda principal (algodón crudo)
+
+
+def _seg_traces(segs: dict, width: float):
+    out = []
+    for col, xy in segs.items():
+        xs, ys = [], []
+        for (x0, y0, x1, y1) in xy:
+            xs += [x0, x1, None]
+            ys += [y0, y1, None]
+        out.append(go.Scatter(x=xs, y=ys, mode="lines", line=dict(color=col, width=width),
+                              hoverinfo="skip", showlegend=False))
+    return out
+
+
+def _add_cord(segs, x0, y0, x1, y1, tokens, nseg=6):
+    cols = [qc.rgb(t) for t in tokens] or ["rgb(170,170,170)"]
+    for s in range(nseg):
+        a, b = s / nseg, (s + 1) / nseg
+        segs.setdefault(cols[s % len(cols)], []).append(
+            (x0 + (x1 - x0) * a, y0 + (y1 - y0) * a, x0 + (x1 - x0) * b, y0 + (y1 - y0) * b))
+
+
+def _length(v):
+    return 5.0 if (v is None or np.isnan(v)) else 5.0 + 1.6 * np.log10(1 + v)
+
+
+def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
+               model_sets=None, show_values=None) -> go.Figure:
+    """Dibuja la cuerda principal, las colgantes (colores Ascher reales, en
+    franjas) y las subsidiarias. blocks = (i, j, k) en índices de grupo.
+    model_sets = (lista_cord_ids_bloque1, lista_cord_ids_bloque2) para la ficha
+    de Huánuco, donde los bloques del modelo no son contiguos."""
+    info = cords.set_index("cord_id")
+    kids = cords[cords.okr_level >= 2].sort_values("recorded_order").groupby("parent_cord_id")
+    kids = {p: d for p, d in kids}
+    n = len(qa.cord_ids)
+    gidx = np.searchsorted(qa.group_starts, np.arange(n), side="right") - 1
+    xs = np.arange(n) + gidx * 0.9  # un espacio entre grupos
+    segs, sub_segs = {}, {}
+    hx, hy, ht, lens = [], [], [], []
+    missing_x, missing_y = [], []
+    for p_i, cid in enumerate(qa.cord_ids):
+        r = info.loc[cid]
+        v = qa.values[p_i]
+        L = _length(v)
+        lens.append(L)
+        _add_cord(segs, xs[p_i], 0, xs[p_i], -L, qc.color_tokens(r.color_pattern))
+        nsub = 0
+
+        def branch(parent, x0, y0, depth):
+            nonlocal nsub
+            if parent not in kids:
+                return
+            for m, (_, s) in enumerate(kids[parent].iterrows()):
+                ya = y0 - 0.9 - 0.9 * m
+                if ya < y0 - (L if depth == 1 else 3):
+                    break
+                x1, y1 = x0 + 0.42 / depth, ya - 2.6 / depth
+                _add_cord(sub_segs, x0, ya, x1, y1, qc.color_tokens(s.color_pattern), nseg=3)
+                nsub += 1
+                hx.append(x1); hy.append(y1)
+                sv = "sin dato" if np.isnan(s.total_value) else f"{s.total_value:,.0f}".replace(",", ".")
+                ht.append(f"<b>Subsidiaria</b> (nivel {s.okr_level})<br>valor: {sv}<br>color: {s.color_pattern}")
+                branch(s.cord_id, x1, y1, depth + 1)
+
+        branch(cid, xs[p_i], 0, 1)
+        vtxt = "sin dato (vacío ≠ 0)" if np.isnan(v) else f"{v:,.0f}".replace(",", ".")
+        if np.isnan(v):
+            missing_x.append(xs[p_i]); missing_y.append(-L - 0.8)
+        hx.append(xs[p_i]); hy.append(-L)
+        ht.append(f"<b>Colgante {p_i + 1}</b> · grupo {gidx[p_i] + 1}<br>valor: {vtxt}<br>"
+                  f"color: {r.color_pattern} ({', '.join(qc.color_name(t) for t in qc.color_tokens(r.color_pattern)) or '—'})"
+                  f"<br>subsidiarias: {nsub}<br><span style='font-size:10px'>{cid}</span>")
+    maxL = max(lens) + 3.5
+    fig = go.Figure()
+    # bloques
+    def rect(x0, x1, fill, line, label):
+        fig.add_shape(type="rect", x0=x0 - 0.45, x1=x1 + 0.45, y0=-maxL, y1=1.6,
+                      fillcolor=fill, line=dict(color=line, width=1.5, dash="dot"), layer="below")
+        fig.add_annotation(x=(x0 + x1) / 2, y=2.4, text=label, showarrow=False,
+                           font=dict(color=line, size=14))
+    if blocks is not None and not np.isnan(blocks[0]):
+        i, j, k = (int(b) for b in blocks)
+        end = lambda g: (qa.group_starts[g] if g < qa.n_groups else n)
+        for (ga, gb, fill, line, name) in ((i, j, B1, B1_LINE, "Bloque 1"), (j, k, B2, B2_LINE, "Bloque 2")):
+            a, b = qa.group_starts[ga], end(gb) - 1
+            tot = np.nansum(qa.values[a:b + 1])
+            rect(xs[a], xs[b], fill, line, f"<b>{name}</b> = {tot:,.0f}".replace(",", "."))
+    if model_sets is not None:
+        for ids, fill, line, name in ((model_sets[0], B1, B1_LINE, "Estatal"), (model_sets[1], B2, B2_LINE, "Local")):
+            pos = [list(qa.cord_ids).index(c) for c in ids]
+            tot = np.nansum(qa.values[pos])
+            runs, start = [], pos[0]
+            for a, b in zip(pos, pos[1:] + [None]):
+                if b != a + 1:
+                    runs.append((start, a)); start = b
+            for m, (a, b) in enumerate(runs):
+                rect(xs[a], xs[b], fill, line, f"<b>{name}</b> = {tot:,.0f}".replace(",", ".") if m == 0 else "+")
+    fig.add_trace(go.Scatter(x=[xs[0] - 1.5, xs[-1] + 1.5], y=[0, 0], mode="lines",
+                             line=dict(color=MAIN, width=9), hoverinfo="skip", showlegend=False))
+    w = 4 if n < 120 else 2.5
+    # contorno gris fino para que las cuerdas blancas se vean sobre el fondo claro
+    outline = lambda d: {"rgba(90,90,90,0.55)": [s for v in d.values() for s in v]}
+    for t in (_seg_traces(outline(sub_segs), 3.4) + _seg_traces(sub_segs, 2.2)
+              + _seg_traces(outline(segs), w + 1.6) + _seg_traces(segs, w)):
+        fig.add_trace(t)
+    fig.add_trace(go.Scatter(x=hx, y=hy, mode="markers", marker=dict(size=7, color="rgba(0,0,0,0)"),
+                             hovertext=ht, hoverinfo="text", showlegend=False))
+    if missing_x:
+        fig.add_trace(go.Scatter(x=missing_x, y=missing_y, mode="text", text=["∅"] * len(missing_x),
+                                 textfont=dict(color="#c0392b", size=13), hoverinfo="skip", showlegend=False))
+    if show_values is None:
+        show_values = n <= 70
+    if show_values:
+        fig.add_trace(go.Scatter(x=xs, y=[-l - 0.9 for l in lens], mode="text",
+                                 text=["" if np.isnan(v) else f"{v:.0f}" for v in qa.values],
+                                 textfont=dict(size=10, color="#555"), hoverinfo="skip", showlegend=False))
+    fig.update_layout(title=title, height=470, margin=dict(l=10, r=10, t=50, b=10),
+                      plot_bgcolor="#fbf8f1", paper_bgcolor="rgba(0,0,0,0)",
+                      xaxis=dict(visible=False), yaxis=dict(visible=False, range=[-maxL - 1, 3.2]),
+                      hoverlabel=dict(bgcolor="white"))
+    return fig
+
+
+def perm_histogram(perm: np.ndarray, real: float, p: float, title="") -> go.Figure:
+    fig = go.Figure()
+    fig.add_trace(go.Histogram(x=perm, nbinsx=40, marker_color="#9fa8b3", name="Mezclas al azar"))
+    fig.add_vline(x=real, line=dict(color="#c0392b", width=3),
+                  annotation=dict(text=f"<b>Orden real</b><br>error {real:,.0f}".replace(",", "."),
+                                  font=dict(color="#c0392b")))
+    fig.update_layout(title=title or f"Valor p = {p:.3f}", height=360, bargap=0.05,
+                      xaxis_title="Error del mejor corte (menor = más parecido a 2.000 | 2.000)",
+                      yaxis_title="Nº de mezclas", margin=dict(l=10, r=10, t=50, b=10),
+                      plot_bgcolor="white", showlegend=False)
+    return fig
+
+
+def global_hist(null_col: np.ndarray, real: int, tol: float, p: float) -> go.Figure:
+    lo, hi = int(null_col.min()), int(max(null_col.max(), real))
+    fig = go.Figure(go.Histogram(x=null_col, xbins=dict(start=lo - 0.5, end=hi + 0.5, size=1),
+                                 marker_color="#9fa8b3"))
+    fig.add_vline(x=real, line=dict(color="#c0392b", width=3),
+                  annotation=dict(text=f"<b>Real: {real}</b>", font=dict(color="#c0392b")))
+    fig.update_layout(title=f"±{tol:.0%} · valor p = {p:.2f}", height=280, margin=dict(l=10, r=10, t=45, b=10),
+                      xaxis_title="Quipus compatibles", yaxis_title="Mezclas", plot_bgcolor="white", showlegend=False)
+    return fig
+
+
+def target_curve_fig(df: pd.DataFrame, target: float) -> go.Figure:
+    fig = go.Figure(go.Scatter(x=df.objetivo, y=df.compatibles, mode="lines", line=dict(color="#34495e", width=2)))
+    fig.add_vline(x=target, line=dict(color="#c0392b", dash="dash"),
+                  annotation=dict(text=f"objetivo {target:,.0f}".replace(",", "."), font=dict(color="#c0392b")))
+    fig.update_layout(height=320, margin=dict(l=10, r=10, t=30, b=10), plot_bgcolor="white",
+                      xaxis_title="Objetivo por bloque", yaxis_title="Quipus compatibles")
+    return fig
