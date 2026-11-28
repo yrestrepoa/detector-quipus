@@ -179,7 +179,7 @@ Cinco hipótesis sobre el **género** de registro (cómo se administraba), no so
 | H2 · Proporcionalidad (Murra 1983, p. 81; Polo de Ondegardo [1571]) | Cuerdas vecinas en razón 2, 3, 4, 5 o 10 (mezcla local) | 2.822 | 2.894 | 1,00 | 4 frente a 3,3 (p 0,43) |
 | **H3 · Conteo por pachaka** (jerarquía decimal: D'Altroy 2015; Zuloaga 2012) | Grupos que suman un múltiplo de 100 | **47** | 23,4 | **0,006** | 3 frente a 0,6 (p 0,013) |
 | **H4a · Mitades recto/verso** (Medrano y Urton 2018; FitzPatrick 2024) | Cambios recto↔verso a lo largo de la cuerda (94 fichas) | **1.167** | 2.969 | **0,006** | Sin dato de fijación |
-| H4b · Mitades equilibradas (Murra 1983, p. 79) | Desequilibrio de sumas entre R y V | 0,487 | 0,476 | 1,00 | Sin dato |
+| H4b · Mitades equilibradas (Murra 1983, p. 79) | Desequilibrio de sumas entre R y V (93 fichas con valores) | 0,487 | 0,476 | 1,00 | Sin dato |
 | **H5 · Orden por rango** (Murra 1983, p. 84; Garcilaso [1609]) | ρ entre posición y total de cada grupo (270 fichas) | **−0,185** | 0,000 | **0,006** | −0,82 (p 0,02) |
 
 - **Secundarios:**
@@ -212,6 +212,30 @@ Cinco hipótesis sobre el **género** de registro (cómo se administraba), no so
   - Garcilaso habla de cosas «puestas por su orden, empezando de las de más calidad».
   - En sus conferencias de 1969 (publicadas en 2017), Murra considera las dos cuotas de 500, al final de la lista, como las más importantes: **rango no es lo mismo que valores decrecientes**. La tendencia decreciente es compatible con «lo estatal antes que lo regional», pero no la demuestra.
 - **Dirección del nudo:** la marca de mitad que propone Hyland, Ware y Clark (2014) es la **dirección del nudo** (S/Z), no la torsión del hilo que habíamos descartado. Queda como línea pendiente.
+
+## Revalidación
+Antes de entregar volvimos a medir todo de cuatro maneras:
+1. **Reproducción exacta.** En una copia limpia del repo se corrieron `verificar.py`, `quipu_core.py` y los scripts de `exploratorio/`: los 14 CSV de `resultados/` salen idénticos.
+2. **Otras semillas** (0, 1 y 2): las conclusiones no cambian.
+   - R6 con δ = 0,10: 0 piezas frente a 0,25–0,29 al azar (p = 1). Con δ = 0,15, p = 0,10–0,12; con δ = 0,20, p = 0,001.
+   - Control positivo: p = 0,001. Poder por inyección: 79,5–82,5 %.
+   - Hipótesis H1, H3, H4a y H5: p = 0,001; H2 y H4b siguen sin sostenerse.
+   - Patrón 6G: principal p = 0,09–0,12; variante abierta p = 0,001.
+3. **Réplica en otras particiones.** La búsqueda en dos mitades se repitió con dos particiones nuevas del corpus. Los mismos 5 patrones se confirman en las tres (grandes primero, color-magnitud, grupo-magnitud, redondos vecinos y menos alternancia), y los mismos 3 fallan.
+4. **Reimplementación independiente.** Se reprogramó desde la especificación, sin ver el código: R6 (0 discrepancias en 588 fichas), H1–H5 y el patrón 6G. Todas las cifras del orden real coinciden exactamente; las medias al azar difieren sólo por las mezclas.
+
+**Pronósticos registrados antes de correr, frente a lo que salió:**
+
+| Tipo de pronóstico | Se sostienen | No se sostienen |
+|---|---|---|
+| **Específicos de Huánuco:** R6, patrón 6G principal y su versión con proporciones, secuencia frente a reordenamientos de Huánuco | 1 (la secuencia, aunque *post hoc* se explica casi entera por la tendencia «grandes primero») | 3 |
+| **Del género de registro:** color en límites de grupo, valores iguales vecinos, 8 patrones en dos mitades, 6 hipótesis etnohistóricas | 11 | 5 (cuerdas de suma antes, pares iguales en los extremos, mitades equilibradas, proporcionalidad, mitades R/V equilibradas) |
+| **Controles** (Huánuco reconocido por R6 y 6G; poder; calibración) | todos | — |
+
+**Detalles que encontró la revalidación:**
+- Los valores cercanos al límite cambian un poco con la semilla (por ejemplo, 6G principal p = 0,09–0,12), sin cambiar la conclusión.
+- La correlación de secuencia no se repitió con otras semillas.
+- El detector de dos bloques junta cada `okr_group_id` y los análisis de R6 y `exploratorio/` siguen el `recorded_order`. En 2 fichas (QU0002 y QU0373) «grupo» no es exactamente lo mismo; ningún resultado cambia por eso.
 
 ## Comparación: regla de dos bloques de 2.000 (método original)
 Búsqueda por ficha y vacío = 0, como en el Colab; valor p por pieza con 1.000 mezclas.
@@ -281,7 +305,7 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 ## Uso del corpus
 - **Open Quipu, edición Medium** (commit `3b88bc3`; `medium/cords.csv` y `medium/quipus.csv` tienen el mismo SHA-256 en el commit `00f56d7`): 600 piezas del inventario (`quipu_id`) y 52.706 cuerdas; 587 fichas (`quipu_id`, `record_index`) con colgantes, en 582 piezas.
 - **R6:** se recorren las 587 fichas; 61 tienen una ventana evaluable. **Dos bloques:** 520 piezas con alguna ficha de 2 o más grupos (79 en modo estricto). Las no evaluadas y su motivo están en «Casos no evaluados».
-- **Edición Large** (mismo commit), sólo las tablas de cuerdas `okr_cord` y `as1_as9_cord`, para la fijación recto/verso de las colgantes: 36.232 de 37.526 colgantes quedan enlazadas por `cord_id` y 25.387 tienen fijación R o V. Se descarga y verifica con SHA-256 igual que la Medium.
+- **Edición Large** (mismo commit), sólo las tablas de cuerdas `okr_cord` y `as1_as9_cord`, para la fijación recto/verso de las colgantes (en la práctica viene toda de `okr_cord`; `as1_as9_cord` no la registra): 36.232 de 37.526 colgantes quedan enlazadas por `cord_id` y 25.387 tienen fijación R o V. Se descarga y verifica con SHA-256 igual que la Medium.
 - **Ficha de referencia QU1001** (Huánuco) de las bases del hackatón, usada sólo como control positivo (no compite).
 - Colores: tabla `okr_ascher_color_dc` de la edición Large (códigos Ascher → RGB).
 - Los datos **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar. `resultados/` sólo guarda cifras agregadas (conteos, valores p, D por ficha y motivos por pieza), nunca filas de cuerdas.
