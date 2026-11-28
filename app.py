@@ -31,8 +31,8 @@ def get_ranking(target, tol, mode, subs):
 
 
 @st.cache_data(show_spinner="Mezclando cuerdas 1.000 veces…")
-def get_perm(q, target, mode, subs, n_perm=1000):
-    real, perm, p = qc.permutation_test(get_arrays(subs)[q], target, mode, n_perm)
+def get_perm(q, ficha, target, mode, subs, n_perm=1000):
+    real, perm, p = qc.permutation_test(get_arrays(subs)[(q, ficha)], target, mode, n_perm)
     return real, perm, p
 
 
@@ -72,6 +72,7 @@ rank = get_ranking(target, tol, mode, subs)
 corpus = rank[rank.quipu_id != "QU1001"].reset_index(drop=True)
 corpus.index += 1
 top5 = corpus.head(5)
+fq = dict(zip(rank.quipu_id, rank.ficha))
 
 # ---------------------------------------------------------------- encabezado
 theme.header(st)
@@ -139,7 +140,7 @@ with tab_v:
     opts = ["QU1001"] + list(corpus.quipu_id)
     lab = lambda q: f"{q} · {meta.alias.get(q, '')} · {meta.provenance.get(q) if pd.notna(meta.provenance.get(q)) else 's/procedencia'}"
     q = st.selectbox("Elige un quipu (ordenados por puntaje)", opts, index=1, format_func=lab)
-    qa = arrays[q]
+    qa = arrays[(q, fq[q])]
     row = rank.set_index("quipu_id").loc[q]
     if q == "QU1001":
         model = st.toggle("Mostrar los tramos del modelo (estatal / local) en vez de los bloques encontrados", True)
@@ -175,9 +176,9 @@ with tab_d:
                 "**Valor p** = proporción de mezclas que salen igual o mejor que el orden real. "
                 "Si p es grande, el orden real no tiene nada especial.")
     qd = st.selectbox("Quipu a probar", ["QU1001"] + list(corpus.quipu_id), index=1, format_func=lab, key="qd")
-    real, perm, p = get_perm(qd, target, mode, subs)
+    real, perm, p = get_perm(qd, fq[qd], target, mode, subs)
     st.plotly_chart(viz.perm_histogram(perm, real, p, f"{qd}: valor p = {p:.3f}"), width="stretch")
-    total = np.nansum(arrays[qd].values)
+    total = np.nansum(arrays[(qd, fq[qd])].values)
     floor = abs(total - 2 * target)
     if mode == "completo":
         st.info(f"**Por qué pasa esto:** {qd} suma {fmt(total)} en total. Con un solo corte, el error nunca puede bajar de "
@@ -191,7 +192,7 @@ with tab_d:
 
     st.subheader("2 · Prueba global: ¿hay más quipus compatibles de los que daría el azar?")
     n_perm = st.select_slider("Mezclas del corpus completo", [50, 100, 200, 500], 200)
-    g, null = get_global(target, mode, subs, n_perm)
+    g, null, _ = get_global(target, mode, subs, n_perm)
     cols = st.columns(3)
     for i, col in enumerate(cols):
         col.plotly_chart(viz.global_hist(null[:, i], int(g.compatibles_reales[i]), g.tolerancia[i], g.valor_p[i]),
@@ -212,14 +213,13 @@ with tab_c:
     st.subheader(f"Top 5 con los ajustes actuales (objetivo {fmt(target)}, ±{tol_pct}%, modo {mode})")
     rows = []
     for _, r in top5.iterrows():
-        _, _, pv = get_perm(r.quipu_id, target, mode, subs)
-        qa_ = arrays[r.quipu_id]
+        _, _, pv = get_perm(r.quipu_id, r.ficha, target, mode, subs)
         rows.append(dict(quipu=r.quipu_id, alias=meta.alias.get(r.quipu_id), procedencia=meta.provenance.get(r.quipu_id) if pd.notna(meta.provenance.get(r.quipu_id)) else "sin dato",
                          bloque_1=fmt(r.bloque_1), bloque_2=fmt(r.bloque_2), compatible="sí" if r.compatible else "no",
                          vacios=f"{r.pct_vacios:.0%}", puntaje=round(r.puntaje, 3), valor_p=round(pv, 3)))
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-    _, _, p_ref = get_perm("QU1001", target, mode, subs)
-    g, _ = get_global(target, mode, subs, 200)
+    _, _, p_ref = get_perm("QU1001", 1, target, mode, subs)
+    g, _, _ = get_global(target, mode, subs, 200)
     n_sig = sum(r["valor_p"] < 0.05 for r in rows)
     mc = ("; ojo: al probar 5 candidatos, el umbral corregido (Bonferroni) es 0,01, y "
           + ("ninguno lo cumple" if not any(r["valor_p"] < 0.01 for r in rows) else "alguno lo cumple: revisarlo")

@@ -7,8 +7,12 @@ medimos si esa coincidencia aparecería igual por casualidad, mezclando las
 cuerdas dentro de cada ficha.
 
 Reglas que respetamos siempre:
-  * Un valor vacío NO es cero: se suma como 0 sólo para poder sumar, pero se
-    cuenta aparte como "dato faltante" y penaliza el puntaje.
+  * Un valor vacío NO es cero: un bloque con vacíos queda "incompleto" y no
+    puede ser compatible (modo estricto). "Vacío = 0" queda sólo como análisis
+    de sensibilidad.
+  * La unidad de búsqueda es la ficha (quipu_id, record_index): los bloques
+    nunca cruzan de una ficha a otra. Una pieza es compatible si alguna de sus
+    fichas lo es.
   * El orden de las cuerdas dentro de cada ficha (record_index) se conserva.
 """
 from __future__ import annotations
@@ -63,6 +67,9 @@ HUANUCO = [
 HUANUCO_ESTATAL = ["1", "2", "3", "4", "5", "6", "25"]
 HUANUCO_LOCAL = ["7", "8", "9", "10", "11", "12", "13", "14", "15", "16",
                  "17", "18", "19", "20", "21", "26"]
+# Grupos del modelo según la ficha QU1001 (tabla model_group_spacing de
+# https://hackatonquipu.com/bases#ficha-huanuco): primera y última colgante.
+HUANUCO_GRUPOS = [(1, 2), (3, 6), (7, 12), (13, 21), (22, 24), (25, 25), (26, 26)]
 
 
 def _download(name: str) -> Path:
@@ -81,15 +88,15 @@ def _download(name: str) -> Path:
 def huanuco_cords() -> pd.DataFrame:
     rows = []
     for cid, v, col, lvl, parent in HUANUCO:
+        n = int(cid.split(".")[0])
+        grupo = next(g for g, (a, b) in enumerate(HUANUCO_GRUPOS, 1) if a <= n <= b)
         rows.append(dict(
             cord_id=f"huanuco:cord:{cid}", quipu_id="QU1001", record_index=1,
             recorded_order=int(cid.split(".")[-1]) if lvl == 2 else int(cid),
             total_value=float(v), color_pattern=col, value_status="available",
             color_status="complete", okr_level=lvl,
             parent_cord_id=f"huanuco:cord:{parent}" if parent else np.nan,
-            okr_classification=np.nan,
-            # La ficha no tiene grupos: cada colgante es su propio "grupo".
-            okr_group_id=-int(cid) if lvl == 1 else -int(cid.split(".")[0]),
+            okr_classification=np.nan, okr_group_id=-grupo,
             group_spacing_cm=np.nan))
     return pd.DataFrame(rows)
 
@@ -148,20 +155,19 @@ def pendant_values(cords: pd.DataFrame, include_subsidiaries: bool) -> pd.DataFr
     return p
 
 
-def build_arrays(cords: pd.DataFrame, include_subsidiaries: bool = False) -> dict[str, QuipuArrays]:
-    """Ordena las colgantes de cada quipu (ficha → posición del grupo → orden
-    registrado) y arma los grupos contiguos (okr_group_id)."""
+def build_arrays(cords: pd.DataFrame, include_subsidiaries: bool = False) -> dict[tuple[str, int], QuipuArrays]:
+    """Una entrada por ficha, con clave (quipu_id, record_index). Ordena sus
+    colgantes (posición del grupo → orden registrado) y arma los grupos
+    contiguos (okr_group_id)."""
     p = pendant_values(cords, include_subsidiaries)
     gfirst = p.groupby(["quipu_id", "record_index", "okr_group_id"]).recorded_order.transform("min")
     p = p.assign(_g=gfirst).sort_values(["quipu_id", "record_index", "_g", "recorded_order", "cord_id"])
     out = {}
-    for q, d in p.groupby("quipu_id", sort=True):
-        key = d.record_index.astype(str) + "_" + d.okr_group_id.astype(str)
-        change = np.r_[True, key.values[1:] != key.values[:-1]]
-        starts = np.flatnonzero(change)
-        vals = d.val.values.astype(float)
-        out[q] = QuipuArrays(q, vals, d.record_index.values, starts,
-                             d.okr_group_id.values[starts], d.cord_id.values)
+    for (q, ri), d in p.groupby(["quipu_id", "record_index"], sort=True):
+        key = d.okr_group_id.astype(str).values
+        starts = np.flatnonzero(np.r_[True, key[1:] != key[:-1]])
+        out[(q, int(ri))] = QuipuArrays(q, d.val.values.astype(float), d.record_index.values, starts,
+                                        d.okr_group_id.values[starts], d.cord_id.values)
     return out
 
 
@@ -172,27 +178,35 @@ def _prefix(gs: np.ndarray) -> np.ndarray:
     return np.concatenate([np.zeros((gs.shape[0], 1)), np.cumsum(gs, axis=1)], axis=1)
 
 
-def best_blocks(gs: np.ndarray, target: float, mode: str):
-    """gs: matriz (N, G) de sumas por grupo (N = original o mezclas).
+def best_blocks(gs: np.ndarray, target: float, mode: str, gm: np.ndarray | None = None):
+    """gs: matriz (N, G) de sumas por grupo (N = original o mezclas) de UNA ficha.
 
-    mode="completo": un solo corte divide TODO el quipu en izquierda | derecha
+    mode="completo": un solo corte divide TODA la ficha en izquierda | derecha
                       (método original de Yuli).
-    mode="ventana":  dos bloques seguidos [i, j) [j, k) en cualquier lugar del
-                      quipu; las cuerdas fuera de los bloques no cuentan
+    mode="ventana":  dos bloques seguidos [i, j) [j, k) en cualquier lugar de la
+                      ficha; las cuerdas fuera de los bloques no cuentan
                       (como las cuerdas 22–24 en la ficha de Huánuco).
+    gm: matriz (N, G) de vacíos por grupo. Si se da (modo estricto), sólo valen
+        los cortes con los dos bloques completos; si no hay ninguno, err = inf
+        y L = R = NaN.
     Devuelve err, L, R, i, j, k (arrays de largo N).  err = |L−T| + |R−T|."""
     N, G = gs.shape
     P = _prefix(gs)
     if G < 2:
         nan = np.full(N, np.nan)
         return nan, nan, nan, nan, nan, nan
+    Pm = None if gm is None else _prefix(gm)
     if mode == "completo":
         L = P[:, 1:G]
         R = P[:, G:G + 1] - L
         e = np.abs(L - target) + np.abs(R - target)
+        if Pm is not None:
+            e = np.where((Pm[:, 1:G] > 0) | (Pm[:, G:G + 1] - Pm[:, 1:G] > 0), np.inf, e)
         j = np.argmin(e, axis=1)
         r = np.arange(N)
-        return e[r, j], L[r, j], R[r, j], np.zeros(N, int), j + 1, np.full(N, G)
+        ok = np.isfinite(e[r, j])
+        return (e[r, j], np.where(ok, L[r, j], np.nan), np.where(ok, R[r, j], np.nan),
+                np.zeros(N, int), j + 1, np.full(N, G))
     # ventana: para cada corte j el mejor bloque izquierdo y derecho son independientes
     out = [np.empty(N) for _ in range(6)]
     chunk = max(1, int(4e6 // ((G + 1) ** 2)))
@@ -202,6 +216,9 @@ def best_blocks(gs: np.ndarray, target: float, mode: str):
         Pc = P[s:s + chunk]
         D = Pc[:, None, :] - Pc[:, :, None]          # D[n, a, b] = suma de grupos a..b-1
         A = np.where(lower, np.abs(D - target), np.inf)
+        if Pm is not None:
+            Mc = Pm[s:s + chunk]
+            A = np.where(Mc[:, None, :] - Mc[:, :, None] > 0, np.inf, A)
         li = np.argmin(A, axis=1)                      # mejor inicio a para cada fin b(=j)
         le = np.take_along_axis(A, li[:, None, :], 1)[:, 0, :]
         rk = np.argmin(A, axis=2)                      # mejor fin b para cada inicio a(=j)
@@ -210,16 +227,35 @@ def best_blocks(gs: np.ndarray, target: float, mode: str):
         jj = np.argmin(tot, axis=1) + 1
         r = np.arange(Pc.shape[0])
         i, k = li[r, jj], rk[r, jj]
-        L = Pc[r, jj] - Pc[r, i]
-        R = Pc[r, k] - Pc[r, jj]
+        ok = np.isfinite(tot[r, jj - 1])
+        L = np.where(ok, Pc[r, jj] - Pc[r, i], np.nan)
+        R = np.where(ok, Pc[r, k] - Pc[r, jj], np.nan)
         for arr, v in zip(out, (tot[r, jj - 1], L, R, i, jj, k)):
             arr[s:s + chunk] = v
     return tuple(out)
 
 
 def group_sums(qa: QuipuArrays, vals: np.ndarray) -> np.ndarray:
-    """vals: (N, n) valores ya ordenados (NaN → se suma como 0)."""
+    """vals: (N, n) valores ya ordenados (NaN → se suma como 0; los vacíos se
+    cuentan aparte con group_missing)."""
     return np.add.reduceat(np.nan_to_num(vals), qa.group_starts, axis=1)
+
+
+def group_missing(qa: QuipuArrays, vals: np.ndarray) -> np.ndarray:
+    """vals: (N, n) → número de vacíos de cada grupo, (N, G)."""
+    return np.add.reduceat(np.isnan(vals).astype(int), qa.group_starts, axis=1)
+
+
+def _missing(qa: QuipuArrays, vals: np.ndarray, vacios: str):
+    return group_missing(qa, vals) if vacios == "estricto" else None
+
+
+def block_state(total: float, n_missing: int, target: float, tol: float) -> str:
+    """completo: sin vacíos. incompleto: tiene vacíos (no se puede decidir).
+    descartado: tiene vacíos, pero aun contándolos como 0 ya supera T·(1+tol)."""
+    if n_missing == 0:
+        return "completo"
+    return "descartado" if total > target * (1 + tol) else "incompleto"
 
 
 def shuffled_values(qa: QuipuArrays, n_perm: int, rng: np.random.Generator) -> np.ndarray:
@@ -244,20 +280,33 @@ def score(err, target, miss):
     return 1 - err / (2 * target) - 0.5 * miss
 
 
-def ranking(arrays: dict[str, QuipuArrays], target=2000.0, tol=0.10, mode="completo") -> pd.DataFrame:
+def ranking(arrays: dict[tuple[str, int], QuipuArrays], target=2000.0, tol=0.10, mode="completo",
+            vacios="estricto") -> pd.DataFrame:
+    """Una fila por pieza: su mejor ficha (primero las compatibles, luego por puntaje).
+    vacios="estricto": sólo valen cortes con los dos bloques completos; si la
+    ficha no tiene ninguno, se muestra su mejor corte con vacíos = 0 y no es
+    compatible. vacios="cero": vacío = 0 (análisis de sensibilidad)."""
     rows = []
-    for q, qa in arrays.items():
+    for (q, ri), qa in arrays.items():
         if qa.n_groups < 2:
             continue
-        gs = group_sums(qa, qa.values[None, :])
-        e, L, R, i, j, k = (x[0] for x in best_blocks(gs, target, mode))
+        v = qa.values[None, :]
+        gs = group_sums(qa, v)
+        e, L, R, i, j, k = (x[0] for x in best_blocks(gs, target, mode, _missing(qa, v, vacios)))
+        evaluable = bool(np.isfinite(e))
+        if not evaluable:
+            e, L, R, i, j, k = (x[0] for x in best_blocks(gs, target, mode))
+        a, b, c = (qa.group_starts[int(g)] if int(g) < qa.n_groups else len(qa.values) for g in (i, j, k))
         miss = missing_frac(qa, mode, i, k)
-        rows.append(dict(quipu_id=q, grupos=qa.n_groups, colgantes=len(qa.values),
+        rows.append(dict(quipu_id=q, ficha=ri, grupos=qa.n_groups, colgantes=len(qa.values),
                          bloque_1=L, bloque_2=R, error=e,
+                         estado_1=block_state(L, np.isnan(qa.values[a:b]).sum(), target, tol),
+                         estado_2=block_state(R, np.isnan(qa.values[b:c]).sum(), target, tol),
                          pct_vacios=miss, puntaje=score(e, target, miss),
-                         compatible=bool(abs(L - target) <= tol * target and abs(R - target) <= tol * target),
+                         compatible=evaluable and bool(abs(L - target) <= tol * target and abs(R - target) <= tol * target),
                          g_ini=int(i), g_corte=int(j), g_fin=int(k)))
-    df = pd.DataFrame(rows).sort_values("puntaje", ascending=False).reset_index(drop=True)
+    df = (pd.DataFrame(rows).sort_values(["compatible", "puntaje"], ascending=False).drop_duplicates("quipu_id")
+          .sort_values("puntaje", ascending=False).reset_index(drop=True))
     df.index += 1
     return df
 
@@ -265,52 +314,79 @@ def ranking(arrays: dict[str, QuipuArrays], target=2000.0, tol=0.10, mode="compl
 # ---------------------------------------------------------------------------
 # 4. Detector de casualidad
 # ---------------------------------------------------------------------------
-def permutation_test(qa: QuipuArrays, target=2000.0, mode="completo", n_perm=1000, seed=0):
-    """Valor p de un quipu: ¿con qué frecuencia una mezcla de sus propias cuerdas
-    logra un error igual o menor que el orden real?"""
+def permutation_test(qa: QuipuArrays, target=2000.0, mode="completo", n_perm=1000, seed=0, vacios="estricto"):
+    """Valor p de una ficha: ¿con qué frecuencia una mezcla de sus propias cuerdas
+    logra un error igual o menor que el orden real? (Si el orden real no tiene
+    ningún corte evaluable, error = inf y p = 1.)"""
     rng = np.random.default_rng(seed)
-    real = best_blocks(group_sums(qa, qa.values[None, :]), target, mode)[0][0]
-    perm = best_blocks(group_sums(qa, shuffled_values(qa, n_perm, rng)), target, mode)[0]
+    v = qa.values[None, :]
+    real = best_blocks(group_sums(qa, v), target, mode, _missing(qa, v, vacios))[0][0]
+    sv = shuffled_values(qa, n_perm, rng)
+    perm = best_blocks(group_sums(qa, sv), target, mode, _missing(qa, sv, vacios))[0]
     p = (1 + np.sum(perm <= real)) / (n_perm + 1)
     return real, perm, p
 
 
-def global_test(arrays: dict[str, QuipuArrays], target=2000.0, tols=(0.05, 0.10, 0.20),
-                mode="completo", n_perm=200, seed=0, exclude=("QU1001",)):
-    """Prueba global: cuenta cuántos quipus del corpus son compatibles con el
-    orden real y cuántos en cada una de n_perm mezclas del corpus completo.
-    valor p = (1 + #mezclas con ≥ compatibles que el real) / (n_perm + 1)."""
+def global_test(arrays: dict[tuple[str, int], QuipuArrays], target=2000.0, tols=(0.05, 0.10, 0.20),
+                mode="completo", n_perm=200, seed=0, exclude=("QU1001",), vacios="estricto", inventario=None):
+    """Prueba global: cuenta cuántas piezas del corpus son compatibles (alguna de
+    sus fichas lo es) en el orden real y en cada una de n_perm mezclas.
+      valor_p          = (1 + #mezclas con ≥ compatibles que el real) / (n_perm + 1)  (exceso)
+      valor_p_inferior = (1 + #mezclas con ≤ compatibles que el real) / (n_perm + 1)  (déficit)
+    Devuelve (resumen, nulos, piezas). piezas dice qué piezas se evaluaron y,
+    si no, por qué. inventario: todos los quipu_id, para listar también las
+    piezas sin colgantes."""
     rng = np.random.default_rng(seed)
     tols = np.asarray(tols)
-    real = np.zeros(len(tols), int)
-    null = np.zeros((n_perm, len(tols)), int)
-    for q, qa in arrays.items():
-        if q in exclude or qa.n_groups < 2:
+    real, null, motivo = {}, {}, {}
+    for (q, _), qa in arrays.items():
+        if q in exclude:
             continue
-        _, L, R, *_ = best_blocks(group_sums(qa, qa.values[None, :]), target, mode)
-        dev = np.maximum(abs(L - target), abs(R - target))[0]
-        real += dev <= tols * target
-        _, L, R, *_ = best_blocks(group_sums(qa, shuffled_values(qa, n_perm, rng)), target, mode)
-        dev = np.maximum(abs(L - target), abs(R - target))
-        null += dev[:, None] <= (tols * target)[None, :]
-    pvals = (1 + (null >= real[None, :]).sum(0)) / (n_perm + 1)
-    return pd.DataFrame(dict(tolerancia=tols, compatibles_reales=real,
-                             promedio_azar=null.mean(0), p95_azar=np.percentile(null, 95, axis=0),
-                             valor_p=pvals)), null
+        motivo.setdefault(q, "ninguna ficha con 2 o más grupos de colgantes")
+        if qa.n_groups < 2:
+            continue
+        v = qa.values[None, :]
+        e, L, R, *_ = best_blocks(group_sums(qa, v), target, mode, _missing(qa, v, vacios))
+        if np.isfinite(e[0]):
+            motivo[q] = ""
+        elif motivo[q]:
+            motivo[q] = "vacíos: ningún corte deja los dos bloques completos"
+        ok = np.maximum(abs(L - target), abs(R - target))[0] <= tols * target
+        sv = shuffled_values(qa, n_perm, rng)
+        _, L, R, *_ = best_blocks(group_sums(qa, sv), target, mode, _missing(qa, sv, vacios))
+        okn = np.maximum(abs(L - target), abs(R - target))[:, None] <= (tols * target)[None, :]
+        real[q] = real.get(q, False) | ok
+        null[q] = null.get(q, False) | okn
+    for q in inventario if inventario is not None else []:
+        if q not in exclude:
+            motivo.setdefault(q, "sin colgantes registradas")
+    real = np.sum(list(real.values()), axis=0)
+    null = np.sum(list(null.values()), axis=0)
+    piezas = pd.DataFrame(dict(quipu_id=list(motivo), motivo=list(motivo.values()))).sort_values("quipu_id")
+    piezas.insert(1, "evaluada", piezas.motivo == "")
+    resumen = pd.DataFrame(dict(
+        tolerancia=tols, compatibles_reales=real, promedio_azar=null.mean(0),
+        ic95_inf=np.percentile(null, 2.5, axis=0), ic95_sup=np.percentile(null, 97.5, axis=0),
+        p95_azar=np.percentile(null, 95, axis=0),
+        valor_p=(1 + (null >= real[None, :]).sum(0)) / (n_perm + 1),
+        valor_p_inferior=(1 + (null <= real[None, :]).sum(0)) / (n_perm + 1),
+        piezas_evaluadas=int(piezas.evaluada.sum())))
+    return resumen, null, piezas.reset_index(drop=True)
 
 
-def target_curve(arrays, targets, tol=0.10, mode="completo", exclude=("QU1001",)):
-    """Cuántos quipus serían 'compatibles' si el objetivo fuera otro número.
+def target_curve(arrays, targets, tol=0.10, mode="completo", exclude=("QU1001",), vacios="estricto"):
+    """Cuántas piezas serían 'compatibles' si el objetivo fuera otro número.
     Si 2.000 no destaca frente a sus vecinos, el número 2.000 no es especial."""
     res = []
-    items = [(q, qa) for q, qa in arrays.items() if q not in exclude and qa.n_groups >= 2]
-    gs_list = [group_sums(qa, qa.values[None, :]) for _, qa in items]
+    items = [(q, group_sums(qa, qa.values[None, :]), _missing(qa, qa.values[None, :], vacios))
+             for (q, _), qa in arrays.items() if q not in exclude and qa.n_groups >= 2]
     for t in targets:
-        n = 0
-        for gs in gs_list:
-            _, L, R, *_ = best_blocks(gs, t, mode)
-            n += int(max(abs(L[0] - t), abs(R[0] - t)) <= tol * t)
-        res.append(n)
+        ok = set()
+        for q, gs, gm in items:
+            _, L, R, *_ = best_blocks(gs, t, mode, gm)
+            if np.maximum(abs(L[0] - t), abs(R[0] - t)) <= tol * t:
+                ok.add(q)
+        res.append(len(ok))
     return pd.DataFrame(dict(objetivo=targets, compatibles=res))
 
 
