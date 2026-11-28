@@ -24,7 +24,7 @@ NOMBRES = {"W": "blanco", "AB": "café claro", "MB": "café medio", "KB": "café
            "LK": "negro", "MG": "gris medio", "BL": "azul pálido"}
 
 
-def _hex(code: str) -> str | None:
+def hex_ascher(code: str) -> str | None:
     c = qc.ASCHER_RGB.get(code)
     return None if c is None else "#%02x%02x%02x" % tuple(int(round(x * 255)) for x in c[:3])
 
@@ -36,7 +36,7 @@ def nombre_color(code: str) -> str:
 def _cuerda(r, kids, flag) -> dict:
     toks = qc.color_tokens(r.color_pattern)
     d = dict(n=f"{r.recorded_order:.0f}", v=None if pd.isna(r.total_value) else float(r.total_value),
-             c=[h for h in map(_hex, toks) if h], cn=" y ".join(map(nombre_color, toks)) or "sin color registrado")
+             c=[h for h in map(hex_ascher, toks) if h], cn=" y ".join(map(nombre_color, toks)) or "sin color registrado")
     if flag is not None:
         d["on"] = flag
     if r.cord_id in kids:
@@ -74,7 +74,7 @@ def tramos(posiciones, texto: str) -> list[tuple[int, int, str]]:
 
 def fila_taller(cuerdas: list[dict]) -> dict:
     """cuerdas del taller: [{'etiqueta', 'valor', 'color' (código Ascher), 'total'}]."""
-    return dict(id="", marcas=[], cuerdas=[dict(n=str(i + 1), v=float(c["valor"]), c=[_hex(c["color"])],
+    return dict(id="", marcas=[], cuerdas=[dict(n=str(i + 1), v=float(c["valor"]), c=[hex_ascher(c["color"])],
                                                 cn=nombre_color(c["color"]), e=c["etiqueta"], t=bool(c.get("total")), g=0)
                                            for i, c in enumerate(cuerdas)])
 
@@ -149,3 +149,65 @@ dedos, acercas.</span></span></div>
 
 def mostrar(st, filas: list[dict], modo: str = "vitrina", resumen: str = "", alto: int = 600):
     st.iframe(html(filas, modo, resumen), height=alto)
+
+
+RECORRIDO_JS = Path(__file__).with_name("recorrido.js").read_text(encoding="utf-8")
+CSS_RECORRIDO = """
+:root{--algodon:#F4F4F0;--hollin:#24201C;--cochinilla:#9E2A3A;--anil:#1F3B5C;--vellon:#8A8172;--tinta2:#57514A}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;background:var(--algodon);color:var(--hollin);font:15px/1.5 Archivo,sans-serif}
+.r{display:flex;flex-direction:column;gap:.9rem;padding:2px}
+button{font:inherit;font-size:.9rem;min-height:38px;padding:.3rem .85rem;border:1px solid #C9C6BC;background:var(--algodon);
+  color:var(--hollin);border-radius:3px;cursor:pointer}
+button:hover{border-color:var(--hollin)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:2px solid var(--cochinilla);outline-offset:2px}
+button.primario{background:var(--cochinilla);border-color:var(--cochinilla);color:#fff}
+.pasos{display:flex;flex-wrap:wrap;gap:.35rem}
+.pasos button{border-radius:999px;color:var(--tinta2);min-height:34px;padding:.2rem .8rem}
+.pasos button[aria-current=step]{background:var(--hollin);border-color:var(--hollin);color:var(--algodon)}
+.cuerpo{display:grid;grid-template-columns:minmax(250px,4fr) 7fr;gap:1.8rem;align-items:start}
+@media (max-width:720px){.cuerpo{grid-template-columns:1fr;gap:.6rem}}
+.n{margin:0;font-size:.85rem;color:var(--tinta2)}
+h2{font:600 1.6rem/1.2 Piazzolla,serif;margin:.15rem 0 .6rem}
+#texto p{margin:0 0 .7rem;max-width:48ch}
+.prueba{margin:.3rem 0 .6rem;border-left:3px solid var(--cochinilla);padding:.15rem 0 .15rem .7rem;font-weight:600}
+.acciones{display:flex;flex-wrap:wrap;gap:.4rem}
+.tipos{display:flex;flex-wrap:wrap;gap:.3rem;width:100%;margin-top:.3rem}
+.tipos button{font-size:.85rem;min-height:34px}
+.tipos button[aria-pressed=true]{background:var(--hollin);border-color:var(--hollin);color:var(--algodon)}
+.visual svg{display:block;max-width:100%;height:auto;font-family:Archivo,sans-serif}
+.tip{min-height:3em;margin:.5rem 0 0;font-size:.95rem}
+.nav{display:flex;align-items:center;gap:.6rem;border-top:1px solid #D3D1C8;padding-top:.7rem}
+#sig{margin-left:auto}
+svg .cuerda,svg .grupo,svg .punto{cursor:pointer;outline:none}
+svg.atenuar .cuerda:not(.activa){opacity:.25}
+svg .cuerda:focus-visible rect,svg .grupo:focus-visible rect{stroke:var(--cochinilla);stroke-width:2}
+svg .punto:focus-visible,svg .punto.activa{stroke:var(--hollin);stroke-width:2.5}
+.mini{transition:transform .45s ease}
+.punto{animation:caer .45s ease-out both}
+@keyframes caer{from{opacity:0;transform:translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){.mini{transition:none}.punto{animation:none}}
+.cuenta{display:flex;flex-direction:column;gap:1.1rem;padding:.4rem 0}
+.cuenta .fila{display:grid;grid-template-columns:minmax(4.2ch,max-content) 1fr;column-gap:1rem;align-items:baseline}
+.cuenta .cifra{font:500 3.2rem/.95 Piazzolla,serif;font-variant-numeric:lining-nums proportional-nums}
+.cuenta .concepto{color:var(--tinta2);max-width:32ch}
+.marca{display:inline-block;width:.62em;height:.62em;border-radius:50%;margin-right:.4em}
+.marca.real{background:var(--cochinilla)}.marca.azar{background:var(--vellon)}.marca.huanuco{background:var(--anil)}
+@media (max-width:720px){.cuenta .cifra{font-size:2.4rem}h2{font-size:1.35rem}}
+"""
+
+
+def recorrido_html(datos: dict) -> str:
+    js_datos = json.dumps(datos, ensure_ascii=False, separators=(",", ":")).replace("</", "<\/")
+    botones = "".join(f'<button type="button">{k + 1}. {escape(p["corto"])}</button>'
+                      for k, p in enumerate(datos["pasos"]))
+    return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="{FUENTES}">
+<style>{CSS_RECORRIDO}</style></head><body><div class="r">
+<nav class="pasos" aria-label="Pasos del recorrido">{botones}</nav>
+<div class="cuerpo"><div><p class="n" id="n"></p><h2 id="titulo"></h2><div id="texto"></div>
+<p class="prueba" id="prueba"></p><div class="acciones" id="acciones"></div></div>
+<div><div class="visual" id="visual"></div><p class="tip" id="tip" aria-live="polite"></p></div></div>
+<div class="nav"><button type="button" id="ant">Anterior</button><button type="button" id="sig" class="primario">Siguiente</button></div>
+</div><script type="application/json" id="datos">{js_datos}</script>
+<script type="module">{RECORRIDO_JS}</script></body></html>"""

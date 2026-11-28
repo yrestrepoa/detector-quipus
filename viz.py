@@ -1,8 +1,6 @@
 """viz.py — Dibujos con Plotly y SVG (los usa la app y el notebook)."""
 from __future__ import annotations
 
-from html import escape
-
 import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
@@ -220,52 +218,6 @@ def estilo(fig: go.Figure) -> go.Figure:
     fig.update_xaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID)
     fig.update_yaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID)
     return fig
-
-
-def _svg_colgante(cols, counts, real, M, por_fila, d, r, clase, unidad):
-    ancho_col = por_fila * d
-    sep = max(26, 4 * d)
-    izq, y_cuerda, y_lab, y0 = 6, 30, 52, 64
-    filas = [int(np.ceil(c / por_fila)) for c in counts]
-    H = y0 + max(max(filas), 1) * d + 26
-    W = 2 * izq + len(cols) * ancho_col + (len(cols) - 1) * sep
-    nom = lambda v: f"{v} {unidad[0] if v == 1 else unidad[1]}"
-    resumen = "; ".join(f"{nom(v)}: {c} de {M} mezclas" for v, c in zip(cols, counts))
-    out = [f'<svg class="{clase}" viewBox="0 0 {W} {H}" role="img" aria-label="Orden real: {escape(nom(real))}. '
-           f'Mezclas al azar: {escape(resumen)}." font-family="Archivo, sans-serif">',
-           f'<line x1="{izq}" y1="{y_cuerda}" x2="{W - izq}" y2="{y_cuerda}" stroke="{HOLLIN}" stroke-width="5" '
-           'stroke-linecap="round"/>']
-    for j, (v, c, nf) in enumerate(zip(cols, counts, filas)):
-        x0 = izq + j * (ancho_col + sep)
-        g = [f'<g><title>{escape(nom(v))}: {c} de {M} mezclas</title>',
-             f'<rect x="{x0 - 3}" y="{y_cuerda}" width="{ancho_col + 6}" height="{H - y_cuerda}" fill="transparent"/>',
-             f'<text x="{x0}" y="{y_lab}" font-size="15" fill="{TINTA2}">{escape(nom(v))}</text>']
-        for t in range(min(por_fila, c)):
-            k = (c - t + por_fila - 1) // por_fila
-            xt = x0 + t * d + d / 2
-            g.append(f'<line x1="{xt:.1f}" y1="{y_lab + 5}" x2="{xt:.1f}" y2="{y0 + (k - 0.5) * d:.1f}" '
-                     f'stroke="{BAR}" stroke-width="0.7" stroke-opacity="0.55"/>')
-        g += [f'<circle cx="{x0 + (i % por_fila) * d + d / 2:.1f}" cy="{y0 + (i // por_fila) * d + d / 2:.1f}" '
-              f'r="{r}" fill="{BAR}"/>' for i in range(c)]
-        g.append(f'<text x="{x0}" y="{y0 + nf * d + 17}" font-size="15" font-weight="600" fill="{HOLLIN}">{c}</text>')
-        if v == real:
-            g.append(f'<circle cx="{x0 + 4}" cy="{y_cuerda}" r="6.5" fill="{REAL}" stroke="{SURF}" stroke-width="2"/>')
-            g.append(f'<text x="{x0 + 15}" y="{y_cuerda - 10}" font-size="15" font-weight="600" fill="{HOLLIN}">'
-                     f'orden real: {escape(nom(v))}</text>')
-        out.append("".join(g) + "</g>")
-    return "".join(out) + "</svg>"
-
-
-def khipu_hist(null: np.ndarray, real: int, unidad=("pieza", "piezas")) -> str:
-    """Histograma colgante: de una cuerda principal cuelga una colgante por cada
-    resultado posible; cada nudo es una mezcla. El orden real se marca sobre la
-    cuerda principal. Devuelve HTML con una versión ancha y otra angosta (móvil)."""
-    null = np.asarray(null).astype(int)
-    cols = list(range(min(null.min(), real), max(null.max(), real) + 1))
-    counts = [int((null == v).sum()) for v in cols]
-    M = len(null)
-    return ('<div class="kh">' + _svg_colgante(cols, counts, real, M, 16, 7, 2.5, "ancho", unidad)
-            + _svg_colgante(cols, counts, real, M, 15, 5, 1.8, "angosto", unidad) + "</div>")
 
 
 def proporciones_fig(nombres, h, p, nombre_c="candidato") -> go.Figure:

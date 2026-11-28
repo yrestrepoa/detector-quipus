@@ -67,14 +67,16 @@ h2 {{ line-height: 1.15 !important; max-width: 44ch; }}
                   vertical-align: .02em; }}
 .marca.real {{ background: var(--cochinilla); }} .marca.azar {{ background: var(--vellon); }}
 .marca.huanuco {{ background: var(--anil); }}
+.cuenta.en-linea {{ flex-direction: row; flex-wrap: wrap; gap: .8rem 2.4rem; margin: .2rem 0 1.4rem; }}
+.cuenta.en-linea .fila {{ grid-template-columns: 1fr; row-gap: .3rem; }}
+.cuenta.en-linea .cifra {{ font-size: 2.2rem; }}
+.cuenta.en-linea .concepto {{ font-size: .9rem; max-width: 24ch; }}
 
 .limites {{ border-left: 3px solid var(--cochinilla); padding: .15rem 0 .15rem 1rem; margin: 1.4rem 0 1.6rem;
             max-width: 72ch; }}
 .limites p {{ margin: 0 0 .3rem; font-size: .97rem; line-height: 1.45; }}
 
 .leyenda {{ font-size: .9rem; color: var(--tinta2); margin: .7rem 0 0; max-width: 68ch; }}
-.kh svg {{ width: 100%; height: auto; display: block; }}
-.kh .angosto {{ display: none; }}
 table.cuenta-tabla {{ border-collapse: collapse; font-variant-numeric: tabular-nums; width: 100%; font-size: .95rem; }}
 table.cuenta-tabla th {{ text-align: left; font-weight: 600; color: var(--tinta2); padding: .25rem .6rem .35rem 0;
                          border-bottom: 1px solid #D3D1C8; }}
@@ -88,8 +90,6 @@ table.cuenta-tabla td.n, table.cuenta-tabla th.n {{ text-align: right; white-spa
   h2 {{ font-size: 1.7rem !important; }}
   .stTabs [role="tablist"] {{ gap: 1.2rem; }}
   .cuenta .cifra {{ font-size: 2.5rem; }}
-  .kh .ancho {{ display: none; }}
-  .kh .angosto {{ display: block; }}
 }}
 </style>
 """
@@ -100,14 +100,14 @@ def header(st):
     st.title("¿Coincidencia real o casual?", anchor=False)
 
 
-def cuenta(filas) -> str:
+def cuenta(filas, clase: str = "") -> str:
     """filas: [(cifra, concepto, marca)]; marca ∈ {"real", "azar", "huanuco", None}."""
     out = []
     for cifra, concepto, marca in filas:
         m = f'<span class="marca {marca}" aria-hidden="true"></span>' if marca else ""
         out.append(f'<div class="fila"><span class="cifra">{escape(cifra)}</span>'
                    f'<span class="concepto">{m}{escape(concepto)}</span></div>')
-    return '<div class="cuenta">' + "".join(out) + "</div>"
+    return f'<div class="cuenta {clase}">' + "".join(out) + "</div>"
 
 
 def limites(lineas) -> str:

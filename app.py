@@ -108,18 +108,12 @@ pos = ctl[ctl.prueba == "control positivo QU1001 (D)"].set_index("control").p_in
 iny = ctl[ctl.prueba.str.startswith("poder")].iloc[0]
 iny_sola = (R["r6_inyeccion"].query("~se_une_a_vecinas").D_con <= qc.R6_DELTA).mean()
 p2 = ctl[ctl.prueba == "control positivo QU1001 (error)"].p_inferior.iloc[0]
-PRUEBAS = {"Mezclar cuerdas (A)": "A", "Mezclar dentro de cada color (B)": "B", "Regla de dos bloques": "2B"}
-CONTROLES = {"A": "Control A: se mezclan las colgantes dentro de cada ficha; cada cuerda se lleva su valor, su vacío y "
-                  "su color.",
-             "B": "Control B: los colores quedan fijos; los valores (con sus vacíos) se mezclan sólo entre cuerdas del "
-                  "mismo color dentro de la ficha.",
-             "2B": "La regla original: dos bloques seguidos de 2.000 ±10 % por ficha (vacío = bloque incompleto), "
-                   "frente a 1.000 mezclas dentro de cada ficha."}
 reconoce = lambda p: "la prueba sí la reconoce" if p < 0.05 else "esta regla no la reconoce"
 
 # ---------------------------------------------------------------- resultado
 with tab_res:
     M = int((R["r6_nulos"].control == "A").sum())
+    n_piezas = fich_c.quipu_id.nunique()
     if main.p_exceso < 0.05:
         frase = "El orden real de las cuerdas se parece a Huánuco más de lo que daría el azar."
     elif int(main.real) == 0:
@@ -127,39 +121,75 @@ with tab_res:
     else:
         frase = "El parecido con Huánuco no supera al azar."
     st.header(frase, anchor=False)
-    st.markdown(f'<p class="entrada">Buscamos en {fich_c.quipu_id.nunique()} piezas del corpus Open Quipu la estructura '
-                f'de seis categorías del registro de Huánuco (1549) y repetimos la búsqueda en {fmt(M)} mezclas de sus '
-                'propias cuerdas.</p>', unsafe_allow_html=True)
+    cifras = [
+        (str(int(main.real)), f"{'pieza' if int(main.real) == 1 else 'piezas'} del corpus parecidas a Huánuco", "real"),
+        (dec(main.media_azar), f"en promedio al mezclar las cuerdas (IC 95 %: {main.ic95_inf:.0f}–{main.ic95_sup:.0f})", "azar"),
+        (dec(main.p_exceso, 3), "valor p: qué tan seguido el azar iguala o supera al orden real", None),
+        (dec(pos["A"], 3), f"valor p de la propia ficha de Huánuco: {reconoce(pos['A'])}", "huanuco"),
+    ]
+    st.markdown(theme.cuenta(cifras, "en-linea"), unsafe_allow_html=True)
 
-    elegido = st.segmented_control("Comparar el orden real con", list(PRUEBAS), default=list(PRUEBAS)[0])
-    ctrl = PRUEBAS[elegido or list(PRUEBAS)[0]]
-    if ctrl == "2B":
-        d2, n2 = R["dos_bloques"], R["dos_bloques_nulos"]
-        row = d2[(d2.vacios == "estricto") & np.isclose(d2.tolerancia, 0.10)].iloc[0]
-        null = n2[n2.vacios == "estricto"]["0.10"].values
-        real, media, lo, hi, p = int(row.compatibles_reales), row.promedio_azar, row.ic95_inf, row.ic95_sup, row.valor_p
-        ev, sin, que = int(row.piezas_evaluadas), len(R["dos_bloques_piezas"]) - int(row.piezas_evaluadas), "piezas"
-        p_ref, concepto = p2, "con dos bloques de 2.000 ±10 % en el orden real"
-    else:
-        row = pick(ctrl)
-        null = R["r6_nulos"].query("control == @ctrl")[f"{qc.R6_DELTA:.2f}"].values
-        real, media, lo, hi, p = int(row.real), row.media_azar, row.ic95_inf, row.ic95_sup, row.p_exceso
-        ev, que = int((fich_c.estado == "evaluable").sum()), "fichas"
-        sin = len(fich_c) - ev
-        p_ref, concepto = pos[ctrl], "parecidas a Huánuco en el orden real"
-    izq, der = st.columns([7, 5], gap="large")
-    with izq:
-        st.markdown(viz.khipu_hist(null, real), unsafe_allow_html=True)
-        st.markdown(f'<p class="leyenda">Cada nudo es una de las {fmt(len(null))} mezclas; cada colgante, cuántas piezas '
-                    f'encontró esa mezcla. {CONTROLES[ctrl]} Evaluadas: {ev} {que}; sin evaluar: {sin}.</p>',
-                    unsafe_allow_html=True)
-    with der:
-        st.markdown(theme.cuenta([
-            (str(real), f"{'pieza' if real == 1 else 'piezas'} del corpus {concepto}", "real"),
-            (dec(media), f"en promedio al mezclar las cuerdas (IC 95 %: {lo:.0f}–{hi:.0f})", "azar"),
-            (dec(p, 3), "valor p: qué tan seguido el azar iguala o supera al orden real", None),
-            (dec(p_ref, 3), f"valor p de la propia ficha de Huánuco: {reconoce(p_ref)}", "huanuco"),
-        ]), unsafe_allow_html=True)
+    d2 = R["dos_bloques"]
+    row2 = d2[(d2.vacios == "estricto") & np.isclose(d2.tolerancia, 0.10)].iloc[0]
+    n2 = R["dos_bloques_nulos"]
+    nulos = {c: R["r6_nulos"].query("control == @c")[f"{qc.R6_DELTA:.2f}"].astype(int).tolist() for c in "AB"}
+    nulos["2B"] = n2[n2.vacios == "estricto"]["0.10"].astype(int).tolist()
+    reales = {"A": int(pick("A").real), "B": int(pick("B").real), "2B": int(row2.compatibles_reales)}
+    resumen = {c: (pick(c).media_azar, pick(c).p_exceso) for c in "AB"} | {"2B": (row2.promedio_azar, row2.valor_p)}
+    evaluables = fich_c[fich_c.estado == "evaluable"]
+    cercanas = evaluables.sort_values("D").quipu_id.head(3).tolist()
+    tot_cat = sum(x[3] for x in qc.R6_CATEGORIAS)
+    datos_rec = dict(
+        delta=qc.R6_DELTA,
+        cuerdas=[dict(n=int(c), v=int(v), hex=viz3d.hex_ascher(col), claro=col == "W")
+                 for c, v, col, nivel, _ in qc.HUANUCO if nivel == 1 and 7 <= int(c) <= 21],
+        categorias=[dict(nombre=nom.split(" · ")[1], a=a, b=b, sub=h, hex=viz3d.hex_ascher(col), claro=col == "W")
+                    for nom, a, b, h, col in qc.R6_CATEGORIAS],
+        fichas=[dict(q=r.quipu_id, f=int(r.ficha), D=float(r.D), prov=prov(r.quipu_id)) for r in evaluables.itertuples()],
+        embudo=dict(total=len(fich_c), comparables=len(evaluables)),
+        nulos=nulos, real=reales,
+        tipos=[["A", "Mezcla libre (A)"], ["B", "Por color (B)"], ["2B", "Regla de dos bloques"]],
+        cierre={c: f"Con las {fmt(len(nulos[c]))} mezclas, el azar encuentra {dec(m)} en promedio; valor p = {dec(pv, 3)}."
+                for c, (m, pv) in resumen.items()},
+        cuenta=[list(x) for x in cifras],
+        pasos=[
+            dict(corto="Quipu", titulo="Un quipu guarda números en nudos", prueba="Pruébalo: toca una cuerda y lee su número.",
+                 texto="<p>Los quipus son cuerdas de algodón o de lana con nudos, con las que se llevaban cuentas en los "
+                       "Andes. Cada cuerda guarda un número: los nudos de arriba valen más (centenas) y los de abajo, "
+                       "menos. El color ayuda a separar temas.</p><p>Estas son 15 cuerdas de la ficha de Huánuco, la "
+                       "reconstrucción del registro de 1549.</p>"),
+            dict(corto="Huánuco", titulo="La huella de Huánuco: seis grupos", prueba="Pruébalo: toca un grupo para ver sus cuerdas.",
+                 texto=f"<p>En 1549, los chupaychos de Huánuco declararon sus servicios al Inca. La reconstrucción del "
+                       f"hackatón ordena estas cuerdas en seis grupos de colores alternos, que suman {fmt(tot_cat)}.</p>"
+                       "<p>No buscamos las mismas cifras sino las mismas proporciones: la barra de abajo es esa huella.</p>"),
+            dict(corto="Búsqueda", titulo=f"Buscamos la huella en {n_piezas} quipus",
+                 prueba="Pruébalo: toca un punto para ver qué quipu es.",
+                 texto=f"<p>Medimos qué tan lejos queda cada ficha de la huella, de 0 (igual) a 1. Sólo {len(evaluables)} "
+                       f"de {len(fich_c)} fichas tienen seis grupos de colores alternos sin vacíos y se pueden comparar.</p>"
+                       + (f"<p>Ninguna entra en la zona de Huánuco (distancia hasta {dec(qc.R6_DELTA)}). Las más "
+                          f"cercanas, {', '.join(cercanas)}, quedan justo afuera.</p>" if int(main.real) == 0 else
+                          f"<p>{int(main.real)} entran en la zona de Huánuco (distancia hasta {dec(qc.R6_DELTA)}).</p>")),
+            dict(corto="Azar", titulo="¿Y si fuera casualidad? Mezclemos",
+                 prueba="Pruébalo: mezcla una vez, luego todas, y mira dónde queda el orden real.",
+                 texto={"A": "<p>Desordenamos las cuerdas dentro de cada ficha (cada cuerda se lleva su valor y su color) "
+                             "y repetimos la búsqueda. Si el parecido con Huánuco fuera real, el orden verdadero "
+                             "encontraría más piezas que casi todas las mezclas.</p>",
+                        "B": "<p>Ahora los colores quedan en su sitio y sólo se mezclan los valores entre cuerdas del "
+                             "mismo color: una prueba más exigente.</p>",
+                        "2B": "<p>La regla original del hackatón: dos bloques seguidos de 2.000 ±10 %, con el mismo tipo "
+                              "de mezcla. Sirve de comparación.</p>"}),
+            dict(corto="Resultado", titulo="Qué significa", prueba="",
+                 texto=(f"<p>El orden real encuentra {int(main.real)} piezas parecidas a Huánuco; las mezclas, "
+                        f"{dec(main.media_azar)} en promedio. "
+                        + ("El parecido no supera al azar: las cifras de Huánuco aparecen en el corpus por coincidencia."
+                           if main.p_exceso >= 0.05 else "El orden real supera al azar.") + "</p>"
+                        f"<p>La prueba sí funciona: reconoce la propia ficha de Huánuco (p = {dec(pos['A'], 3)}) y "
+                        f"encuentra copias insertadas el {dec(100 * iny.real, 1)} % de las veces. Con un registro "
+                        "aislado, dañado o con otras cifras tiene poco poder.</p>"
+                        "<p>El candidato más cercano, QU0225, sale de un análisis exploratorio: míralo en 3D en la "
+                        "pestaña «Huánuco y candidatos».</p>")),
+        ])
+    st.iframe(viz3d.recorrido_html(datos_rec), height="content")
 
     neg = ("<strong>Resultado negativo.</strong> Con el umbral calibrado, la regla de seis categorías no encuentra en el "
            "corpus más piezas parecidas a Huánuco que el azar. Frente a un registro aislado, dañado o con otras cifras, "
@@ -191,38 +221,34 @@ with tab_res:
   la detecta en el {dec(100 * iny.real, 1)} % de los casos ({100 * iny_sola:.0f} % si el bloque no se une por color con
   sus vecinas), frente a {100 * iny.media_azar:.0f} % sin inyección.
 - **Su límite.** Detecta dos o más copias bien conservadas del tramo local; frente a un registro aislado, dañado o con
-  otras cifras tiene poco poder (README, «Alcance del resultado negativo»).
-
-Las seis categorías se ven en 3D en la pestaña **Huánuco y candidatos**.""")
+  otras cifras tiene poco poder (README, «Alcance del resultado negativo»).""")
     with st.expander("Detalles técnicos"):
-        c = "B" if ctrl == "B" else "A"
         t_conteo, t_delta, t_espec, t_fichas = st.tabs(["Conteos", "Umbral δ", "Especificidad", "Fichas evaluables"])
         with t_conteo:
-            vals = np.asarray(null).astype(int)
-            st.dataframe(pd.DataFrame({"piezas encontradas": range(min(vals.min(), real), max(vals.max(), real) + 1)})
-                         .assign(mezclas=lambda t: [(vals == v).sum() for v in t["piezas encontradas"]],
-                                 orden_real=lambda t: np.where(t["piezas encontradas"] == real, "aquí", "")),
-                         hide_index=True)
+            for c, nombre in (("A", "Control A"), ("B", "Control B"), ("2B", "Regla de dos bloques")):
+                vals = np.asarray(nulos[c])
+                st.markdown(f"**{nombre}**: orden real {reales[c]}; mezclas por número de piezas encontradas: "
+                            + ", ".join(f"{v} → {int((vals == v).sum())}" for v in range(vals.min(), vals.max() + 1)) + ".")
         with t_delta:
-            st.plotly_chart(viz.delta_curve_fig(res6[(res6.control == c) & (res6.perfil == "Huánuco")], qc.R6_DELTA),
+            st.plotly_chart(viz.delta_curve_fig(res6[(res6.control == "A") & (res6.perfil == "Huánuco")], qc.R6_DELTA),
                             width="stretch")
         with t_espec:
             spec = pd.DataFrame([dict(perfil=pf, proporciones=", ".join(str(x) for x in qc.R6_PERFILES[pf]), δ=d,
                                       orden_real=int(r.real), media_mezclas=round(r.media_azar, 2),
                                       valor_p=round(r.p_exceso, 3))
-                                 for pf in qc.R6_PERFILES for d in (qc.R6_DELTA, 0.20) for r in [pick(c, pf, d)]])
+                                 for pf in qc.R6_PERFILES for d in (qc.R6_DELTA, 0.20) for r in [pick("A", pf, d)]])
             st.dataframe(spec, hide_index=True, width="stretch")
-            h20, plano = pick(c, d=0.20), pick(c, "plano", 0.20)
+            h20, plano = pick("A", d=0.20), pick("A", "plano", 0.20)
             st.markdown(f"""
 Con un umbral laxo (δ = 0,20) aparecen {int(h20.real)} piezas frente a {dec(h20.media_azar)} al azar
 (p = {dec(h20.p_exceso, 3)}): el orden real sí tiene estructura (tramos de color alternos con subtotales parecidos).
 Pero no es propia de Huánuco: el perfil plano (seis partes iguales) la capta mejor ({int(plano.real)} frente a
 {dec(plano.media_azar)}). Es una regularidad del corpus, no una firma de Huánuco.""")
         with t_fichas:
-            evr = ctl[(ctl.prueba == "fichas evaluables") & (ctl.control == c)].iloc[0]
-            st.markdown(f"Con al menos una ventana completa y alternante: {int(evr.real)} fichas en el orden real frente a "
-                        f"{dec(evr.media_azar, 1)} en las mezclas del control {c} (IC 95 %: {evr.ic95_inf:.0f}–"
-                        f"{evr.ic95_sup:.0f}).")
+            for c in "AB":
+                evr = ctl[(ctl.prueba == "fichas evaluables") & (ctl.control == c)].iloc[0]
+                st.markdown(f"Control {c}: {int(evr.real)} fichas evaluables en el orden real frente a "
+                            f"{dec(evr.media_azar, 1)} en las mezclas (IC 95 %: {evr.ic95_inf:.0f}–{evr.ic95_sup:.0f}).")
             st.dataframe(fich_c.estado.value_counts().reindex(qc.R6_ESTADOS).rename("fichas")
                          .rename_axis("estado en el orden real"), width="stretch")
     with st.expander("Otros patrones (exploratorios)"):
