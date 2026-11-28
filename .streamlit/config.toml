@@ -1,6 +1,16 @@
 [theme]
 base = "light"
-primaryColor = "#a1401f"
-backgroundColor = "#fdfaf4"
-secondaryBackgroundColor = "#f3eadb"
-textColor = "#2b1d14"
+primaryColor = "#9E2A3A"
+backgroundColor = "#F4F4F0"
+secondaryBackgroundColor = "#E3E2DA"
+textColor = "#24201C"
+linkColor = "#1F3B5C"
+borderColor = "#D3D1C8"
+baseRadius = "0.2rem"
+font = "Archivo, sans-serif"
+headingFont = "Piazzolla, serif"
+headingFontSizes = ["1.5rem", "2.25rem", "1.3125rem", "1.125rem", "1rem", "0.875rem"]
+headingFontWeights = [600, 500, 600, 600, 600, 600]
+
+[theme.sidebar]
+backgroundColor = "#E3E2DA"

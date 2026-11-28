@@ -129,7 +129,7 @@ def dibujar(cuerdas: list[dict], titulo="", mostrar_numeros=True, guias=True) ->
                              hovertext=hov[2] if mostrar_numeros else None,
                              hoverinfo="text" if mostrar_numeros else "skip", showlegend=False))
     fig.update_layout(title=titulo, height=560, margin=dict(l=80, r=20, t=50, b=10), font=viz.FONT,
-                      plot_bgcolor="#faf5ea", paper_bgcolor="rgba(0,0,0,0)",
+                      plot_bgcolor="#E3E2DA", paper_bgcolor="rgba(0,0,0,0)",
                       xaxis=dict(visible=False, range=[-2.6, xs[-1] + 1.6]),
                       yaxis=dict(visible=False, range=[-LARGO - 2.2, 2]))
     return fig
