@@ -519,6 +519,131 @@ def calibrate_delta(ruido=0.30, cobertura=0.95, rejilla=(0.05, 0.10, 0.15, 0.20,
     return float(tabla[tabla.cobertura >= cobertura].delta.min()), tabla, d
 
 
+def r6_shuffle(f: Ficha, control: str, rng: np.random.Generator):
+    """Control A: permuta las colgantes de la ficha (cada cuerda se lleva su
+    valor, su vacío y su color). Control B: los colores quedan fijos y los
+    valores (con sus vacíos) se permutan sólo entre cuerdas del mismo color
+    (las de color ausente forman un grupo)."""
+    if control == "A":
+        perm = rng.permutation(len(f.values))
+        return f.values[perm], f.codes[perm]
+    v = f.values.copy()
+    key = np.where(f.codes < 0, -1, f.codes)
+    for k in np.unique(key):
+        idx = np.flatnonzero(key == k)
+        v[idx] = v[rng.permutation(idx)]
+    return v, f.codes
+
+
+def r6_pass(fichas: dict[tuple[str, int], Ficha], H: np.ndarray, datos, exclude=("QU1001",)):
+    """Una pasada por todas las fichas con r6_eval. datos(f) da (valores,
+    códigos) en el orden a evaluar: el real o una mezcla. Devuelve
+    (D por pieza del corpus (piezas, P), fichas evaluables del corpus,
+    D de las piezas excluidas (P,), que es el control positivo)."""
+    piezas = sorted({q for q, _ in fichas if q not in exclude})
+    pos = {q: i for i, q in enumerate(piezas)}
+    Dp, ctrl, ev = np.full((len(piezas), len(H)), np.inf), np.full(len(H), np.inf), 0
+    for (q, _), f in fichas.items():
+        est, D, _, _ = r6_eval(*datos(f), H)
+        if q in exclude:
+            ctrl = np.minimum(ctrl, D)
+            continue
+        ev += est == 3
+        Dp[pos[q]] = np.minimum(Dp[pos[q]], D)
+    return Dp, ev, ctrl
+
+
+def r6_injection(fichas: dict[tuple[str, int], Ficha], n=200, ruido=0.20, seed=0, exclude=("QU1001",)):
+    """Poder: inserta las cuerdas 7–21 de Huánuco (valores × U(1−ruido, 1+ruido),
+    redondeados; colores de la ficha) en una posición al azar de n fichas del
+    corpus elegidas al azar. Devuelve la D de cada ficha sin y con inyección."""
+    h = build_fichas(huanuco_cords())[("QU1001", 1)]
+    hv, hc = h.values[6:21], h.colors[6:21]
+    H = _profiles(R6_PERFILES["Huánuco"])
+    keys = [k for k in fichas if k[0] not in exclude]
+    rng = np.random.default_rng(seed)
+    rows = []
+    for i in rng.choice(len(keys), n, replace=False):
+        f = fichas[keys[i]]
+        p = int(rng.integers(0, len(f.values) + 1))
+        v = np.insert(f.values, p, np.round(hv * rng.uniform(1 - ruido, 1 + ruido, len(hv))))
+        c = color_codes(np.insert(f.colors.astype(object), p, hc))
+        une = (p > 0 and f.colors[p - 1] == hc[0]) or (p < len(f.values) and f.colors[p] == hc[-1])
+        rows.append(dict(quipu_id=f.quipu_id, ficha=f.record_index, posicion=p, se_une_a_vecinas=bool(une),
+                         D_sin=r6_eval(f.values, f.codes, H)[1][0], D_con=r6_eval(v, c, H)[1][0]))
+    return pd.DataFrame(rows)
+
+
+RESULTADOS = Path(__file__).resolve().parent / "resultados"
+R6_DELTAS = np.round(np.arange(0.05, 0.2501, 0.01), 2)
+
+
+def _row(real, null, **kw):
+    return dict(**kw, real=real, media_azar=null.mean(), ic95_inf=np.percentile(null, 2.5),
+                ic95_sup=np.percentile(null, 97.5), p_exceso=(1 + (null >= real).sum()) / (len(null) + 1),
+                p_inferior=(1 + (null <= real).sum()) / (len(null) + 1))
+
+
+def validate(cords: pd.DataFrame, quipus: pd.DataFrame, M=1000, seed=0, out: Path | None = RESULTADOS):
+    """Validación completa con M mezclas y la semilla dada. Guarda en `out`
+    sólo cifras agregadas (conteos, valores p y distancias por ficha):
+      r6_resumen.csv   piezas con D ≤ δ: orden real frente a las mezclas, por control, perfil y δ
+      r6_nulos.csv     cada mezcla: piezas con D ≤ δ (perfil Huánuco), fichas evaluables y D de QU1001
+      r6_fichas.csv    estado, D mínima y ventana de cada ficha en el orden real
+      r6_inyeccion.csv D sin y con inyección de Huánuco en 200 fichas
+      controles.csv    fichas evaluables, controles positivos y poder por inyección
+      dos_bloques.csv / dos_bloques_nulos.csv / dos_bloques_piezas.csv  regla de dos bloques (comparación)"""
+    fichas = build_fichas(cords)
+    names = list(R6_PERFILES)
+    H = _profiles(list(R6_PERFILES.values()))
+    Dr, ev_r, ctrl_r = r6_pass(fichas, H, lambda f: (f.values, f.codes))
+    resumen, nulos, controles = [], [], []
+    for control in ("A", "B"):
+        rng = np.random.default_rng(seed)
+        runs = [r6_pass(fichas, H, lambda f: r6_shuffle(f, control, rng)) for _ in range(M)]
+        Dn = np.stack([r[0] for r in runs])
+        ev_n = np.array([r[1] for r in runs])
+        ctrl_n = np.array([r[2][0] for r in runs])
+        for p, name in enumerate(names):
+            for d in R6_DELTAS:
+                resumen.append(_row(int((Dr[:, p] <= d).sum()), (Dn[:, :, p] <= d).sum(1),
+                                    control=control, perfil=name, delta=d))
+        nul = pd.DataFrame((Dn[:, :, 0, None] <= R6_DELTAS).sum(1), columns=[f"{d:.2f}" for d in R6_DELTAS])
+        nul.insert(0, "mezcla", np.arange(M))
+        nul.insert(0, "control", control)
+        nulos.append(nul.assign(fichas_evaluables=ev_n, D_QU1001=ctrl_n))
+        controles.append(_row(int(ev_r), ev_n, regla="R6", prueba="fichas evaluables", control=control))
+        controles.append(dict(regla="R6", prueba="control positivo QU1001 (D)", control=control, real=ctrl_r[0],
+                              media_azar=(ctrl_n <= R6_DELTA).mean(),
+                              p_inferior=(1 + (ctrl_n <= ctrl_r[0]).sum()) / (M + 1),
+                              nota=f"media_azar = fracción de mezclas con D ≤ {R6_DELTA:.2f}"))
+    iny = r6_injection(fichas, seed=seed)
+    controles.append(dict(regla="R6", prueba=f"poder por inyección (δ = {R6_DELTA:.2f})", control="inyección ±20 %",
+                          real=(iny.D_con <= R6_DELTA).mean(), media_azar=(iny.D_sin <= R6_DELTA).mean(),
+                          nota=f"real = fracción detectada con inyección; media_azar = sin inyección ({len(iny)} fichas)"))
+    A = build_arrays(cords)
+    e, perm, p = permutation_test(A[("QU1001", 1)], 2000, "completo", M, seed)
+    controles.append(dict(regla="dos bloques", prueba="control positivo QU1001 (error)", control="A",
+                          real=e, media_azar=perm.mean(), ic95_inf=np.percentile(perm, 2.5),
+                          ic95_sup=np.percentile(perm, 97.5), p_inferior=p))
+    dos, dos_nul, piezas = [], [], None
+    for vacios in ("estricto", "cero"):
+        g, null, pz = global_test(A, 2000, (0.05, 0.10, 0.20), "completo", M, seed, vacios=vacios,
+                                  inventario=quipus.quipu_id)
+        dos.append(g.assign(vacios=vacios))
+        nul = pd.DataFrame(null, columns=[f"{t:.2f}" for t in g.tolerancia])
+        dos_nul.append(nul.assign(vacios=vacios, mezcla=np.arange(M)))
+        piezas = pz if vacios == "estricto" else piezas
+    res = dict(r6_resumen=pd.DataFrame(resumen), r6_nulos=pd.concat(nulos), r6_fichas=r6_table(fichas),
+               r6_inyeccion=iny, controles=pd.DataFrame(controles), dos_bloques=pd.concat(dos),
+               dos_bloques_nulos=pd.concat(dos_nul), dos_bloques_piezas=piezas)
+    if out is not None:
+        out.mkdir(exist_ok=True)
+        for name, df in res.items():
+            df.to_csv(out / f"{name}.csv", index=False, float_format="%.6g")
+    return res
+
+
 # ---------------------------------------------------------------------------
 # 6. Colores Ascher (tabla okr_ascher_color_dc de Open Quipu, edición Large)
 # ---------------------------------------------------------------------------
@@ -611,3 +736,13 @@ def rgb(code: str) -> str:
 def color_name(code: str) -> str:
     c = ASCHER_RGB.get(code)
     return c[3] if c else "desconocido"
+
+
+if __name__ == "__main__":
+    import sys
+    sys.stdout.reconfigure(encoding="utf-8")
+    res = validate(*load_data())
+    r = res["r6_resumen"]
+    print(r[r.delta.isin([0.08, 0.10, 0.15, 0.20])].round(3).to_string(index=False))
+    print(res["controles"].round(3).to_string(index=False))
+    print(res["dos_bloques"].round(3).to_string(index=False))

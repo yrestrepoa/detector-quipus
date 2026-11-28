@@ -68,4 +68,16 @@ delta, tabla, d = qc.calibrate_delta()
 print(tabla.to_string(index=False), f"\n   δ = {delta} | percentil 95 de D = {np.percentile(d, 95):.3f}")
 assert delta == qc.R6_DELTA == 0.10
 
+print("7. resultados/*.csv (python quipu_core.py) coincide con el motor en el orden real")
+res = pd.read_csv(qc.RESULTADOS / "r6_resumen.csv")
+fichas_csv = pd.read_csv(qc.RESULTADOS / "r6_fichas.csv")
+H = qc._profiles(list(qc.R6_PERFILES.values()))
+Dr, ev, _ = qc.r6_pass(qc.build_fichas(cords), H, lambda f: (f.values, f.codes))
+for _, r in res[res.control == "A"].iterrows():
+    assert r.real == (Dr[:, list(qc.R6_PERFILES).index(r.perfil)] <= r.delta).sum(), (r.perfil, r.delta)
+assert np.allclose(fichas_csv.D, t.D, rtol=1e-5) and ev == 61
+main = res[(res.control == "A") & (res.perfil == "Huánuco") & (res.delta == qc.R6_DELTA)].iloc[0]
+print(f"   piezas con D ≤ {qc.R6_DELTA}: real {main.real:.0f} | mezclas {main.media_azar:.2f} "
+      f"(IC 95 % {main.ic95_inf:.0f}–{main.ic95_sup:.0f}) | p = {main.p_exceso:.3f}")
+
 print("\nTodo OK")

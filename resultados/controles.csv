@@ -1,0 +1,7 @@
+regla,prueba,control,real,media_azar,ic95_inf,ic95_sup,p_exceso,p_inferior,nota
+R6,fichas evaluables,A,61,65.914,56,76,0.863137,0.194805,
+R6,control positivo QU1001 (D),A,0,0.001,,,,0.000999001,media_azar = fracción de mezclas con D ≤ 0.10
+R6,fichas evaluables,B,61,47.138,42,52,0.000999001,1,
+R6,control positivo QU1001 (D),B,0,0.001,,,,0.000999001,media_azar = fracción de mezclas con D ≤ 0.10
+R6,poder por inyección (δ = 0.10),inyección ±20 %,0.795,0,,,,,real = fracción detectada con inyección; media_azar = sin inyección (200 fichas)
+dos bloques,control positivo QU1001 (error),A,572,642.596,32,1668.1,,0.496503,
