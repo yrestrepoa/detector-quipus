@@ -8,7 +8,9 @@
 - **Notebook reproducible:** [`notebook/analisis_quipu.ipynb`](notebook/analisis_quipu.ipynb)
 
 ## La idea en 30 segundos
-En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo del hackatón propone que el registro se ordenó en **dos bloques de 2.000** (estatal 2.000 y local 1.880). Buscamos en el corpus Open Quipu los quipus con dos bloques seguidos de cuerdas colgantes que sumen cerca de 2.000 cada uno, elegimos un top 5 y, sobre todo, **medimos si ese parecido aparecería igual por azar**.
+En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo del hackatón propone que el registro se ordenó en **dos bloques de 2.000** (estatal 2.000 y local 1.880), y el tramo local se divide en **seis categorías** de servicios con colores alternos. Buscamos esa firma de seis categorías en el corpus Open Quipu y, sobre todo, **medimos si el parecido aparece más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha**. La regla original de dos bloques de 2.000 queda como comparación.
+
+**Respuesta corta:** con el umbral calibrado sólo con Huánuco, **ninguna pieza del corpus se parece a Huánuco más de lo que daría el azar** (0 en el orden real frente a 0,28 en las mezclas, p = 1,00). La prueba sí tiene poder: reconoce la ficha de Huánuco (p = 0,001) y la detecta en el 79,5 % de los casos al insertarla en fichas reales.
 
 ## Plan de análisis (fijado antes de correr la prueba sobre el corpus)
 **Pregunta (nivel 3):** ¿las correspondencias con el modelo de Huánuco aparecen más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha?
@@ -38,7 +40,61 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
 
 **Transparencia:** antes de fijar este plan exploramos el corpus con un prototipo y varios δ (0,05 a 0,20). Por eso δ no se elige mirando el corpus: se calibró sólo con Huánuco y queda fijado aquí antes de correr la prueba final.
 
-## Hallazgos (objetivo 2.000, método original)
+## Resultado principal: regla de seis categorías (R6)
+M = 1.000 mezclas, semilla 0. «Piezas» = piezas del corpus (sin QU1001) con D ≤ δ. p = p de exceso; entre paréntesis, el IC 95 % de las mezclas.
+
+| Prueba | δ | Orden real | Mezclas: media (IC 95 %) | p |
+|---|---|---|---|---|
+| **Control A (principal)** | **0,10** | **0** | **0,28 (0–2)** | **1,000** |
+| Control A | 0,15 | 4 | 1,84 (0–5) | 0,119 |
+| Control A | 0,20 | 16 | 5,91 (2–10) | 0,001 |
+| Control B | 0,10 | 0 | 0,21 (0–1) | 1,000 |
+| Control B | 0,15 | 4 | 1,71 (0–4) | 0,078 |
+| Control B | 0,20 | 16 | 5,86 (2–10) | 0,001 |
+| Sensibilidad: control A con δ = 0,08 | 0,08 | 0 | 0,11 (0–1) | 1,000 |
+
+| Control | Resultado |
+|---|---|
+| Control positivo (QU1001) | D = 0; p = 0,001 con A y con B. La regla de dos bloques daba p = 0,497. |
+| Poder por inyección (200 fichas, ±20 % de ruido, δ = 0,10) | Detectada en el 79,5 % frente a 0 % sin inyección: 100 % (119/119) cuando el bloque insertado no se une por color con sus vecinas y 49 % (40/81) cuando sí. |
+| Fichas evaluables | 61 en el orden real; 65,9 (56–76) con A, p = 0,86; 47,1 (42–52) con B, p = 0,001. |
+
+**Especificidad** (control A, δ = 0,20; secundario): Huánuco 16 frente a 5,9 (p 0,001); invertido 11 frente a 5,9 (p 0,022); creciente (1·2·3·4·5·6) 13 frente a 7,4 (p 0,028); **plano 27 frente a 11,9 (p 0,001)**. Con δ = 0,10 el plano también destaca: 11 frente a 1,1 (p 0,001).
+
+**Lectura.** Con el δ calibrado, ningún quipu del corpus se parece a Huánuco más de lo que daría el azar. Con un δ laxo aparece estructura de orden (tramos de color alternos con subtotales parecidos), pero **no es propia de Huánuco**: el perfil plano la capta mejor y los perfiles invertido y creciente también superan al azar. Es una regularidad del corpus, no una firma del modelo, y no la presentamos como hallazgo de Huánuco. Con el control B, el orden real tiene más fichas evaluables que las mezclas: los vacíos están agrupados en el orden registrado, no repartidos al azar.
+
+**Candidatos más cercanos** (complemento de la pregunta 2; ninguno llega a δ = 0,10):
+
+| # | Pieza · ficha | Procedencia | D | Cuerdas de la ventana |
+|---|---|---|---|---|
+| 1 | QU0059 · 1 | sin dato | 0,114 | 56–61 |
+| 2 | QU0175 · 1 | Pachacamac | 0,116 | 4–9 |
+| 3 | QU0114 · 1 | Ica | 0,118 | 8–13 |
+| 4 | QU0155 · 1 | Ica | 0,137 | 23–28 |
+| 5 | QU0418 · 1 | Huacho | 0,152 | 97–102 |
+| 6 | QU0435 · 1 | Pachacamac | 0,158 | 157–164 |
+
+El más cercano, QU0059, es una ventana de seis cuerdas sueltas con valores pequeños (9 · 9 · 8 · 7 · 2 · 3): se parece en proporciones, no en escala ni en contenido.
+
+## Método R6: qué viene de la ficha y qué decidimos nosotros
+| Viene de la ficha QU1001 y de Alejo Rojas (diapositivas 5–7) | Decisión nuestra |
+|---|---|
+| Las cuerdas 7–21 forman seis categorías: 7–10 = 360, 11–12 = 440, 13 = 240, 14–17 = 180, 18 = 40, 19–21 = 120 (1.380 = 800 + 580) | Buscar sólo el tramo local de seis categorías (no el estatal ni las cuerdas 22–26) |
+| Colores de la ficha: AB, W, AB, W, AB, W | Exigir que la ventana alterne dos colores cualesquiera (A-B-A-B-A-B), no los mismos AB y W |
+| Grupos del modelo: 1–2, 3–6, 7–12, 13–21, 22–24, 25, 26 (usados en el control positivo de dos bloques) | Una categoría = un tramo de color: racha máxima de cuerdas seguidas del mismo color (primera expresión de `color_pattern`) |
+| Un vacío es un dato que falta, no un cero | Ventana con vacíos o colores ausentes = no evaluable; un color ausente es un tramo propio |
+| — | Distancia D = ½·Σ\|pᵢ − hᵢ\| sobre proporciones (no sobre valores absolutos) |
+| — | δ = 0,10: menor valor de la rejilla 0,05–0,25 que reconoce a Huánuco con ±30 % de ruido en el 95 % de 5.000 copias |
+| — | Unidad: la ficha (`quipu_id`, `record_index`) en `recorded_order`; una pieza vale lo que su mejor ficha |
+| — | Controles A y B, M = 1.000, semilla 0, p = (1 + mezclas ≥ real) / (M + 1) |
+
+## Casos no evaluados
+- **R6:** de las 587 fichas con colgantes (582 piezas), 154 tienen menos de 6 tramos de color, 156 tienen 6 o más pero ninguna ventana sin vacíos ni colores ausentes, 216 tienen ventanas completas que no alternan dos colores y **61 son evaluables**. Las otras 18 piezas del inventario no tienen colgantes. La respuesta vale para esas 61 fichas.
+- **Dos bloques, modo estricto:** de 600 piezas, **79 son evaluables** (76 de una sola ficha y 3 con varias fichas: QU0073, QU0075, QU0229); 441 no tienen ningún corte con los dos bloques completos, 62 no tienen ninguna ficha con 2 o más grupos y 18 no tienen colgantes. El detalle por pieza está en `resultados/dos_bloques_piezas.csv`.
+
+## Comparación: regla de dos bloques de 2.000 (método original)
+Búsqueda por ficha y vacío = 0, como en el Colab; valor p por pieza con 1.000 mezclas.
+
 | # | Quipu | Procedencia | Bloque 1 | Bloque 2 | ¿±10%? | % vacíos | Puntaje | Valor p |
 |---|---|---|---|---|---|---|---|---|
 | 1 | QU0152 | Nazca | 2.063 | 2.175 | sí | 0% | 0,941 | 0,92 |
@@ -47,14 +103,15 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
 | 4 | QU0150 | Ica | 2.443 | 1.911 | no | 0% | 0,867 | 0,57 |
 | 5 | QU0534 | Pachacamac | 2.004 | 1.851 | sí | 21% | 0,857 | 0,64 |
 
-1. **3 de 521 quipus** tienen ambos bloques a ±10% de 2.000. Ninguno procede de Huánuco.
+1. **3 de 520 piezas** tienen ambos bloques a ±10% de 2.000. Ninguna procede de Huánuco.
 2. **Ninguno supera la prueba de casualidad** (1.000 mezclas por quipu, p entre 0,5 y 0,9). Con un solo corte el error nunca baja de |total − 4.000|, y mezclar no cambia el total: el orden de las cuerdas no aporta nada.
-3. **Prueba global** (500 mezclas del corpus completo): con ±5/10/20% hay 0/3/7 compatibles reales frente a 1,2/5,6/10,9 en promedio al azar. El corpus real **no** tiene más coincidencias que el azar (p ≈ 1).
-4. **Control positivo:** la propia ficha de Huánuco (QU1001) pasada por el mismo detector sale con p = 0,85. La regla «dos bloques de 2.000» por sí sola **no tiene poder** para reconocer ni siquiera al modelo.
-5. **¿Es especial el 2.000?** Repitiendo con objetivos de 500 a 8.000, el número de compatibles oscila entre 0 y 7; en 2.000 hay 3. No hay pico.
+3. **Prueba global** (500 mezclas del corpus completo): con ±5/10/20% hay 0/3/7 compatibles reales frente a 1,2/5,6/10,9 en promedio al azar. El corpus real **no** tiene más coincidencias que el azar (p ≈ 1); tiene incluso menos (p de la cola inferior 0,27/0,08/0,01).
+   **Modo estricto** (vacío = bloque incompleto, como piden las bases): sólo 79 piezas son evaluables y una es compatible (QU0152); con 1.000 mezclas, 0/1/2 frente a 0,02/1,05/2,32 (p 1,00/0,79/0,89).
+4. **Control positivo:** la propia ficha de Huánuco (QU1001), con los 7 grupos de la ficha oficial, sale con p = 0,50 (antes, con cada cuerda como grupo, 0,85). La regla «dos bloques de 2.000» por sí sola **no tiene poder** para reconocer ni siquiera al modelo.
+5. **¿Es especial el 2.000?** Repitiendo con objetivos de 500 a 8.000, el número de compatibles oscila entre 0 y 9; en 2.000 hay 3. No hay pico.
 6. Con la mejora «ventana libre» aparecen 54 compatibles (el azar da ~56). El mejor p es **QU0342 (Paracas), p ≈ 0,02**, pero no resiste la corrección por comparaciones múltiples: es un candidato para revisión arqueológica, no un hallazgo.
 
-**Respuesta:** con los datos actuales, las coincidencias con la regla de dos bloques de 2.000 son compatibles con el azar. Para reconocer el «género» de Huánuco hace falta una firma más rica (subdivisiones 800 + 700 + 500, series de color).
+**Conclusión de la comparación:** las coincidencias con la regla de dos bloques de 2.000 son compatibles con el azar, pero esa regla tampoco reconoce al modelo. Por eso la respuesta principal usa la regla de seis categorías, que sí lo reconoce.
 
 ## Ideas y aportes del equipo
 Además del análisis base (suma por grupos, corte en dos bloques, puntaje y permutaciones, probado primero en Colab), estas ideas son propuestas del equipo para que la solución sea útil y cercana a quien la use:
@@ -65,14 +122,14 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 - **Taller del quipucamayoc:** un módulo interactivo y guiado paso a paso para **construir un quipu propio** (elegir qué registrar, ver cómo cada cifra se convierte en nudos simples, largos o en ocho, elegir colores, añadir una cuerda de total y descargar el resultado) y para **leer un quipu** como reto, adivinando los números a partir de los nudos.
 
 ## Método
-1. Colgantes = cuerdas con `okr_level == 1`, en el orden registrado **dentro de cada ficha** (`record_index`).
+1. Colgantes = cuerdas con `okr_level == 1`, en el orden registrado **dentro de cada ficha** (`quipu_id`, `record_index`). La búsqueda nunca cruza de una ficha a otra; una pieza es compatible si alguna de sus fichas lo es.
 2. Se suman por grupo (`okr_group_id`); los grupos se ordenan por su posición.
 3. Se busca el corte con menor **error = |bloque1 − T| + |bloque2 − T|** (T = 2.000).
 4. **Compatible:** cada bloque a ±tolerancia de T.
 5. **Puntaje = 1 − error / (2T) − 0,5 · % de vacíos** (con T = 2.000 es 1 − error/4000 − 0,5·%vacíos).
-6. **Vacío ≠ cero:** se suma como 0 sólo para poder sumar, pero penaliza el puntaje.
+6. **Vacío ≠ cero:** un bloque con vacíos queda *incompleto* (o *descartado* si aun con los vacíos como 0 ya supera T·(1+tol)) y no puede ser compatible. «Vacío = 0» queda como análisis de sensibilidad; en ese modo los vacíos penalizan el puntaje.
 7. **Detector de casualidad:** se mezclan las colgantes dentro de cada ficha (cada cuerda se lleva su valor y su vacío; los grupos conservan su tamaño) y se repite exactamente la misma búsqueda. Valor p = (1 + mezclas con error ≤ real) / (1 + mezclas).
-8. **Prueba global:** cuántos quipus son compatibles en el corpus real frente a 500 mezclas del corpus completo, con tolerancias de 5, 10 y 20%.
+8. **Prueba global:** cuántas piezas son compatibles en el corpus real frente a las mezclas del corpus completo, con tolerancias de 5, 10 y 20%. Se reportan la p de exceso y la de la cola inferior, el IC 95 % de las mezclas y las piezas no evaluadas con su motivo.
 
 ### Cambios respecto al método original (y por qué)
 | Cambio | Por qué | Efecto |
@@ -83,32 +140,47 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 | **Control positivo** con la ficha QU1001 | Saber si el detector es capaz de reconocer el modelo | Revela la falta de poder de la regla |
 | **Curva de objetivos** | Saber si 2.000 es especial | No lo es |
 | **Valor p con corrección** | Evitar falsos positivos al probar muchos quipus | QU0342 no pasa |
+| **Búsqueda por ficha** | Un bloque podía empezar en una ficha y terminar en otra (5 piezas tienen 2 fichas) | 520 piezas evaluadas; las mismas 3 compatibles |
+| **Vacío = bloque incompleto** | Las bases: un vacío no es cero | 79 piezas evaluables; 1 compatible |
+| **Huánuco con sus 7 grupos** | La ficha oficial define 7 grupos, no 26 de una cuerda | Control positivo p = 0,50: la regla sigue sin poder |
+| **Regla de seis categorías (R6)** | Una firma más rica: proporciones y colores del tramo local | Reconoce a Huánuco (p = 0,001); en el corpus, 0 piezas |
 
 ## Qué no pudimos comprobar
 - Si los grupos registrados (`okr_group_id`) son los «tramos» que pensaba el khipukamayuq.
 - Si los vacíos eran ceros reales o nudos perdidos.
 - En la ficha moderna los tramos estatal/local **no son contiguos** (las cuerdas de 500 están al final), así que buscar bloques seguidos simplifica el modelo.
+- Si las categorías se marcaban con tramos de color contiguos y alternos: un registro del mismo género con otra convención de color no se detectaría, y cuando las cuerdas vecinas comparten color la detección baja al 49 %.
+- Sólo 61 de 587 fichas son evaluables con R6; la respuesta vale para esa parte del corpus.
+- En el dibujo de la diapositiva 6 los colores AB y W de las cuerdas 7–21 aparecen invertidos respecto de la ficha; R6 sólo exige que alternen dos colores, así que no le afecta.
 - Una coincidencia numérica no es una traducción ni prueba que el quipu registre servicios al Inca.
 
 ## Uso del corpus
-- **Open Quipu, edición Medium** (commit `3b88bc3`, verificado con SHA-256): 600 fichas, 52.706 cuerdas. Se evaluaron los **521 quipus con al menos 2 grupos de colgantes**.
+- **Open Quipu, edición Medium** (commit `3b88bc3`; `medium/cords.csv` y `medium/quipus.csv` tienen el mismo SHA-256 en el commit `00f56d7`): 600 piezas del inventario (`quipu_id`) y 52.706 cuerdas; 587 fichas (`quipu_id`, `record_index`) con colgantes, en 582 piezas.
+- **R6:** se recorren las 587 fichas; 61 tienen una ventana evaluable. **Dos bloques:** 520 piezas con alguna ficha de 2 o más grupos (79 en modo estricto). Las no evaluadas y su motivo están en «Casos no evaluados».
 - **Ficha de referencia QU1001** (Huánuco) de las bases del hackatón, usada sólo como control positivo (no compite).
 - Colores: tabla `okr_ascher_color_dc` de la edición Large (códigos Ascher → RGB).
-- Los datos **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar.
+- Los datos **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar. `resultados/` sólo guarda cifras agregadas (conteos, valores p, D por ficha y motivos por pieza), nunca filas de cuerdas.
 
-## Cómo ejecutarlo
+## Cómo reproducir
 ```bash
-pip install -r requirements.txt
-streamlit run app.py              # la app
-jupyter notebook notebook/analisis_quipu.ipynb   # el análisis (requiere además matplotlib y jupyter)
+python -m venv .venv
+.venv\Scripts\activate            # Windows (en Linux o Mac: source .venv/bin/activate)
+pip install -r requirements.txt matplotlib nbconvert ipykernel
+python verificar.py               # comprobaciones del motor y de R6 (unos segundos)
+python quipu_core.py              # regenera resultados/*.csv: M = 1.000, semilla 0 (≈ 1,5 min)
+streamlit run app.py              # la app (lee resultados/*.csv; no recalcula las 1.000 mezclas)
+jupyter nbconvert --to notebook --execute --inplace notebook/analisis_quipu.ipynb   # compara con resultados/
 ```
+Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256; si ya tienes la copia oficial, cópiala en `data/`.
 
 ## Estructura
 | Archivo | Qué hace |
 |---|---|
-| `quipu_core.py` | Descarga y verifica los datos; búsqueda de bloques; puntaje; mezclas; prueba global; colores |
+| `quipu_core.py` | Descarga y verifica los datos; búsqueda de bloques por ficha; puntaje; mezclas; prueba global; regla R6, calibración de δ y validación (`python quipu_core.py`); colores |
 | `viz.py` | Dibujo del quipu (cuerda principal, colgantes con colores reales, subsidiarias, bloques) y gráficos |
-| `app.py` | App Streamlit: ranking en vivo con filtros, visor, detector de casualidad, conclusiones y taller |
+| `app.py` | App Streamlit: resultado de R6, Huánuco frente al candidato, método de dos bloques (ranking, visor, detector, conclusiones) y taller |
+| `verificar.py` | Comprobaciones con `assert`: caso sintético, ambos modos de vacíos, control positivo, R6, δ y `resultados/` |
+| `resultados/` | Cifras agregadas de la validación (las lee la app) |
 | `taller.py` | Taller del quipucamayoc: convierte números en nudos, dibuja el quipu del usuario y genera retos de lectura |
 | `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
