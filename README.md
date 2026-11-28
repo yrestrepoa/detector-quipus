@@ -4,7 +4,7 @@
 
 > Un detector que separa la coincidencia real de la casual.
 
-- **App en vivo:** _(pegar aquí el enlace de Streamlit Community Cloud)_
+- **App en vivo:** https://detector-quipus.streamlit.app/
 - **Notebook reproducible:** [`notebook/analisis_quipu.ipynb`](notebook/analisis_quipu.ipynb)
 
 ## La idea en 30 segundos
