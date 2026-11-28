@@ -16,7 +16,6 @@ BAR = "#8A8172"     # las mezclas (vellón)
 REAL = "#9E2A3A"    # el orden real (cochinilla)
 SURF = "#F4F4F0"
 GRID = "#DEDCD4"
-HUANUCO = "#1F3B5C"
 
 
 def _seg_traces(segs: dict, width: float):
@@ -193,48 +192,8 @@ def target_curve_fig(df: pd.DataFrame, target: float) -> go.Figure:
     return estilo(fig)
 
 
-def delta_curve_fig(df: pd.DataFrame, delta: float) -> go.Figure:
-    """Piezas con D ≤ δ en el orden real frente a las mezclas (media e IC 95 %)."""
-    x = list(df.delta)
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(x=x + x[::-1], y=list(df.ic95_sup) + list(df.ic95_inf)[::-1], fill="toself",
-                             fillcolor="rgba(138,129,114,0.25)", line=dict(width=0), hoverinfo="skip",
-                             name="Mezclas (IC 95 %)"))
-    fig.add_trace(go.Scatter(x=x, y=df.media_azar, mode="lines", line=dict(color=BAR, width=2), name="Mezclas (media)"))
-    fig.add_trace(go.Scatter(x=x, y=df.real, mode="lines+markers", line=dict(color=REAL, width=2.5), name="Orden real"))
-    fig.add_vline(x=delta, line=dict(color=B1_LINE, dash="dash"),
-                  annotation=dict(text=f"δ calibrado = {delta:.2f}".replace(".", ","), font=dict(color=B1_LINE)))
-    fig.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10), plot_bgcolor=SURF,
-                      paper_bgcolor="rgba(0,0,0,0)", font=FONT, xaxis_title="δ (distancia máxima al perfil)",
-                      yaxis_title="Piezas con D ≤ δ", legend=dict(orientation="h", y=1.15))
-    return estilo(fig)
-
-
-HOLLIN, TINTA2 = "#24201C", "#57514A"
-
-
 def estilo(fig: go.Figure) -> go.Figure:
     """Ejes y rejilla en líneas finas sólidas, un tono sobre el fondo."""
     fig.update_xaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID)
     fig.update_yaxes(gridcolor=GRID, zerolinecolor=GRID, linecolor=GRID)
     return fig
-
-
-def proporciones_fig(nombres, h, p, nombre_c="candidato") -> go.Figure:
-    """Proporción (%) de cada tramo en Huánuco y en el candidato; la línea entre
-    los dos puntos es la diferencia que suma la distancia D."""
-    y = list(range(len(nombres)))[::-1]
-    fig = go.Figure()
-    for yi, a, b in zip(y, h, p):
-        fig.add_shape(type="line", x0=a, x1=b, y0=yi, y1=yi, line=dict(color=TINTA2, width=2), opacity=0.45)
-    for vals, nom, col in ((h, "Huánuco", HUANUCO), (p, nombre_c, REAL)):
-        fig.add_trace(go.Scatter(x=vals, y=y, mode="markers", name=nom, text=nombres,
-                                 marker=dict(size=12, color=col, line=dict(color=SURF, width=2)),
-                                 hovertemplate="%{text}: %{x:.1f} %<extra>" + nom + "</extra>"))
-    top = max(max(h), max(p))
-    fig.update_layout(height=70 + 38 * len(nombres), margin=dict(l=10, r=10, t=36, b=10), font=FONT,
-                      plot_bgcolor=SURF, paper_bgcolor="rgba(0,0,0,0)",
-                      legend=dict(orientation="h", x=0, y=1.02, yanchor="bottom"),
-                      xaxis=dict(range=[0, top * 1.12 + 2], ticksuffix=" %", title=None),
-                      yaxis=dict(tickvals=y, ticktext=nombres, showgrid=False))
-    return estilo(fig)

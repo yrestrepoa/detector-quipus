@@ -6,14 +6,14 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
+import cuerda
 import quipu_core as qc
 import viz
 import viz3d
 import theme
 import taller
 
-st.set_page_config(page_title="Quipus: ¿coincidencia real o casual?", page_icon=theme.ICONO, layout="wide",
-                   initial_sidebar_state="collapsed")
+st.set_page_config(page_title="Quipus: ¿coincidencia real o casual?", page_icon=theme.ICONO, layout="wide")
 
 # ---------------------------------------------------------------- datos (cache)
 @st.cache_data(show_spinner="Descargando el corpus Open Quipu (edición Medium)…")
@@ -65,26 +65,182 @@ dec = lambda x, n=2: f"{x:.{n}f}".replace(".", ",")
 prov = lambda q: meta.provenance.get(q) if pd.notna(meta.provenance.get(q)) else "sin procedencia"
 posiciones = lambda ficha, ids: [i for i, c in enumerate(ficha.cord_ids) if c in ids]
 
-# ---------------------------------------------------------------- barra lateral
-st.sidebar.title("Ajustes del método")
-st.sidebar.caption("Cambian sólo la pestaña Método.")
-with st.sidebar.expander("Regla de dos bloques", expanded=False):
-    target = st.slider("Objetivo por bloque", 500, 8000, 2000, 50,
-                       help="El modelo de Huánuco (1549) espera dos bloques de 2.000.")
-    tol_pct = st.slider("Tolerancia (± %)", 1, 30, 10, 1,
-                        help="Un quipu es 'compatible' si CADA bloque está dentro de este margen.")
-    mode_label = st.radio("Cómo buscar los bloques", ["Quipu completo (método original)", "Ventana libre (mejora)"],
-                          help="Completo: un corte divide todas las colgantes de la ficha en dos. "
-                               "Ventana: dos bloques seguidos en cualquier parte de la ficha.")
-    vac_label = st.radio("Valores vacíos", ["Bloque incompleto (bases)", "Vacío = 0 (sensibilidad)"],
-                         help="Según las bases, un vacío deja el bloque incompleto: no es cero.")
-    subs = st.toggle("Sumar subsidiarias a su colgante", False,
-                     help="En la ficha de Huánuco las subsidiarias 3.1 y 4.1 NO entran en las sumas, "
-                          "por eso viene apagado.")
+# ---------------------------------------------------------------- datos de la página «Una sola cuerda»
+CAND_6G = {"QU0225": (32, 37), "QU0158": (39, 44), "QU0007": (105, 110)}  # cuerdas del README (patrón 6G)
+
+
+@st.cache_resource
+def get_datos_cuerda() -> dict:
+    R, fichas = get_resultados(), get_fichas()
+    res6, ctl, fich6 = R["r6_resumen"], R["controles"], R["r6_fichas"]
+    fich_c = fich6[fich6.quipu_id != "QU1001"]
+    pick = lambda c, perfil="Huánuco", d=qc.R6_DELTA: res6[(res6.control == c) & (res6.perfil == perfil)
+                                                           & np.isclose(res6.delta, d)].iloc[0]
+    main = pick("A")
+    pos = ctl[ctl.prueba == "control positivo QU1001 (D)"].set_index("control").p_inferior
+    iny = ctl[ctl.prueba.str.startswith("poder")].iloc[0]
+    iny_sola = (R["r6_inyeccion"].query("~se_une_a_vecinas").D_con <= qc.R6_DELTA).mean()
+    p2 = ctl[ctl.prueba == "control positivo QU1001 (error)"].p_inferior.iloc[0]
+    d2 = R["dos_bloques"]
+    row2 = d2[(d2.vacios == "estricto") & np.isclose(d2.tolerancia, 0.10)].iloc[0]
+    n2 = R["dos_bloques_nulos"]
+    reconoce = lambda p: "la prueba sí la reconoce" if p < 0.05 else "esta regla no la reconoce"
+
+    nulos = {c: R["r6_nulos"].query("control == @c")[f"{qc.R6_DELTA:.2f}"].astype(int).tolist() for c in "AB"}
+    nulos["2B"] = n2[n2.vacios == "estricto"]["0.10"].astype(int).tolist()
+    real = {"A": int(pick("A").real), "B": int(pick("B").real), "2B": int(row2.compatibles_reales)}
+    media = {"A": float(pick("A").media_azar), "B": float(pick("B").media_azar), "2B": float(row2.promedio_azar)}
+    p = {"A": float(pick("A").p_exceso), "B": float(pick("B").p_exceso), "2B": float(row2.valor_p)}
+    ic = {"A": [int(pick("A").ic95_inf), int(pick("A").ic95_sup)], "B": [int(pick("B").ic95_inf), int(pick("B").ic95_sup)],
+          "2B": [int(row2.ic95_inf), int(row2.ic95_sup)]}
+    evaluables = fich_c[fich_c.estado == "evaluable"]
+
+    if main.p_exceso < 0.05:
+        frase = "El orden real de las cuerdas se parece a Huánuco más de lo que daría el azar."
+    elif int(main.real) == 0:
+        frase = "Ninguna pieza del corpus se parece a Huánuco más de lo que daría el azar."
+    else:
+        frase = "El parecido con Huánuco no supera al azar."
+
+    fh = fichas[("QU1001", 1)]
+    _, cat_h, _ = qc.r6_view(fh)
+    on_h = {fh.cord_ids[i] for a, b in cat_h for i in range(a, b)}
+    huanuco3d = viz3d.fila(cords, "QU1001", 1, on=on_h, marcas=[(a, b - 1, str(k + 1)) for k, (a, b) in enumerate(cat_h)])
+
+    top = fich_c[np.isfinite(fich_c.D)].sort_values("D").head(3)
+    rk2 = get_ranking(2000.0, 0.10, "completo", False, "cero")
+    top2 = rk2[rk2.quipu_id != "QU1001"].head(2).set_index("quipu_id")
+    explica = {"6G": "Las cuerdas 7–12 de Huánuco: cuatro cuerdas de un color que repiten un par de valores (a b a b) y dos "
+                     "de otro color (c d). Análisis exploratorio, planteado después del resultado negativo.",
+               "R6": f"Las fichas más cercanas al perfil de las cuerdas 7–21 de Huánuco; el umbral calibrado es "
+                     f"D ≤ {dec(qc.R6_DELTA)}.",
+               "2B": "La regla original del hackatón: dos bloques seguidos que sumen 2.000 ±10 %."}
+    tipo_nombre = {"6G": "Patrón 6G (exploratorio)", "R6": "Seis categorías", "2B": "Dos bloques de 2.000"}
+    candidatos = []
+    opciones = ([("6G", q, 1) for q in CAND_6G] + [("R6", r.quipu_id, int(r.ficha)) for r in top.itertuples()]
+                + [("2B", q, int(top2.ficha[q])) for q in top2.index])
+    for tipo, q, fi in opciones:
+        fc = fichas[(q, fi)]
+        Dc = None
+        if tipo == "R6":
+            _, cat_c, Dc = qc.r6_view(fc)
+            rh, rc = [list(range(a, b)) for a, b in cat_h], [list(range(a, b)) for a, b in cat_c]
+            nombres = [x[0].split(" · ")[1] for x in qc.R6_CATEGORIAS]
+            mh = [(r[0], r[-1], str(m + 1)) for m, r in enumerate(rh)]
+            mc = [(r[0], r[-1], str(m + 1)) for m, r in enumerate(rc)]
+            hv, cv = [x[3] for x in qc.R6_CATEGORIAS], [float(np.nansum(fc.values[r])) for r in rc]
+            etiqueta = f"{q} ({prov(q)}), ficha {fi}: D = {dec(Dc, 3)}"
+            veredicto = ("No llega al umbral: es de las más parecidas del corpus, pero no lo bastante."
+                         if Dc > qc.R6_DELTA else "Está dentro del umbral.")
+        elif tipo == "6G":
+            a6, b6 = CAND_6G[q]
+            pc = [i for i, o in enumerate(fc.orders) if a6 <= o <= b6]
+            ph = [i for i, o in enumerate(fh.orders) if 7 <= o <= 12]
+            rh, rc = [[i] for i in ph], [[i] for i in pc]
+            nombres = [f"{'ababcd'[m]}: cuerda {fh.orders[i]:.0f} y {fc.orders[j]:.0f}" for m, (i, j) in enumerate(zip(ph, pc))]
+            mh = [(i, i, "ababcd"[m]) for m, i in enumerate(ph)]
+            mc = [(i, i, "ababcd"[m]) for m, i in enumerate(pc)]
+            hv, cv = [float(fh.values[i]) for i in ph], [float(fc.values[i]) for i in pc]
+            etiqueta = f"{q} ({prov(q)}), cuerdas {a6}–{b6}"
+            veredicto = ("Repite un par de valores en un color y luego, en otro color, cambia de escala, como las cuerdas "
+                         "7–12 de Huánuco. La distancia D6 de cada candidato está en el README (patrón 6G).")
+        else:
+            r2 = top2.loc[q]
+            qa2 = get_arrays(False)[(q, fi)]
+            fin = lambda g: qa2.group_starts[g] if g < qa2.n_groups else len(qa2.values)
+            i, j, k = int(r2.g_ini), int(r2.g_corte), int(r2.g_fin)
+            bloques = [set(qa2.cord_ids[qa2.group_starts[i]:fin(j)]), set(qa2.cord_ids[qa2.group_starts[j]:fin(k)])]
+            modelo = [{"huanuco:cord:" + s for s in qc.HUANUCO_ESTATAL}, {"huanuco:cord:" + s for s in qc.HUANUCO_LOCAL}]
+            rh, rc = [posiciones(fh, ids) for ids in modelo], [posiciones(fc, ids) for ids in bloques]
+            nombres = ["estatal / bloque 1", "local / bloque 2"]
+            hv, cv = [float(np.nansum(fh.values[r])) for r in rh], [float(np.nansum(fc.values[r])) for r in rc]
+            mh = sum((viz3d.tramos(r, f"{n} = {fmt(v)}") for r, n, v in zip(rh, ("estatal", "local"), hv)), [])
+            mc = sum((viz3d.tramos(r, f"bloque {m + 1} = {fmt(v)}") for m, (r, v) in enumerate(zip(rc, cv))), [])
+            etiqueta = f"{q} ({prov(q)}): bloques de {fmt(r2.bloque_1)} y {fmt(r2.bloque_2)}"
+            veredicto = (f"La regla de dos bloques no supera al azar en el corpus ni reconoce a la propia ficha de "
+                         f"Huánuco (p = {dec(p2, 3)}).")
+        on_h2 = {fh.cord_ids[x] for r in rh for x in r}
+        on_c = {fc.cord_ids[x] for r in rc for x in r}
+        museo = meta.museum.get(q)
+        candidatos.append(dict(
+            id=f"{q}-{tipo}", tipo=tipo, tipo_nombre=tipo_nombre[tipo], explica=explica[tipo], etiqueta=etiqueta,
+            q=q, prov=prov(q), museo=museo if pd.notna(museo) else "",
+            filas=[viz3d.fila(cords, "QU1001", 1, on=on_h2, marcas=mh), viz3d.fila(cords, q, fi, on=on_c, marcas=mc)],
+            nombres=nombres, h=hv, c=cv, D=Dc, veredicto=veredicto))
+
+    neg = ("<strong>Resultado negativo.</strong> Con el umbral calibrado, la regla de seis categorías no encuentra en el "
+           "corpus más piezas parecidas a Huánuco que el azar. Frente a un registro aislado, dañado o con otras cifras, "
+           "la prueba tiene poco poder." if main.p_exceso >= 0.05 else
+           "<strong>Resultado positivo</strong> con el umbral calibrado; revisar las piezas una por una.")
+    res_a = res6[res6.control == "A"]
+    aflojar = {pf: [[round(float(x.delta), 2), int(x.real), round(float(x.media_azar), 2), int(x.ic95_inf), int(x.ic95_sup),
+                     round(float(x.p_exceso), 3)] for x in d.sort_values("delta").itertuples()]
+               for pf, d in res_a.groupby("perfil")}
+    plantillas = {
+        "Una fecha": [("Día", 29, "Blanco (algodón)"), ("Mes", 11, "Amarillo"), ("Año", 2026, "Rojo (cochinilla)")],
+        "Mi edad y mi familia": [("Mi edad", 27, "Marrón claro (alpaca)"), ("Personas en casa", 5, "Azul índigo"),
+                                 ("Hermanos", 2, "Rojo (cochinilla)")],
+        "Como en Huánuco: servicios": [("Cultivar", 800, "Blanco (algodón)"), ("Construir", 700, "Marrón oscuro"),
+                                       ("Tejer", 500, "Marrón claro (alpaca)")],
+        "Empiezo de cero": [("Cuerda 1", 1, "Blanco (algodón)")],
+    }
+    return dict(
+        three=viz3d.THREE, delta=qc.R6_DELTA, frase=frase, n_piezas=int(fich_c.quipu_id.nunique()),
+        M=len(nulos["A"]),
+        cifras=[[str(int(main.real)), f"{'pieza' if int(main.real) == 1 else 'piezas'} del corpus parecidas a Huánuco", "real"],
+                [dec(main.media_azar), f"en promedio al mezclar las cuerdas (IC 95 %: {main.ic95_inf:.0f}–{main.ic95_sup:.0f})", "azar"],
+                [dec(main.p_exceso, 3), "valor p: qué tan seguido el azar iguala o supera al orden real", None],
+                [dec(pos["A"], 3), f"valor p de la propia ficha de Huánuco: {reconoce(pos['A'])}", "huanuco"]],
+        limites=[neg,
+                 "<strong>Exploratorio.</strong> Los otros patrones (valores grandes primero, color ligado a la magnitud, "
+                 "patrón 6G) se buscaron después de este resultado.",
+                 "<strong>Candidato, no confirmación.</strong> QU0225 es la pieza más cercana a una estructura de Huánuco; "
+                 "falta que la revise un arqueólogo."],
+        cuerdas=[dict(n=int(c), v=int(v), hex=viz3d.hex_ascher(col), claro=col == "W")
+                 for c, v, col, nivel, _ in qc.HUANUCO if nivel == 1 and 7 <= int(c) <= 21],
+        categorias=[dict(nombre=nom.split(" · ")[1], a=a, b=b, sub=h, hex=viz3d.hex_ascher(col), claro=col == "W")
+                    for nom, a, b, h, col in qc.R6_CATEGORIAS],
+        fichas=[dict(q=r.quipu_id, f=int(r.ficha), D=float(r.D), prov=prov(r.quipu_id)) for r in evaluables.itertuples()],
+        embudo=dict(total=len(fich_c), comparables=len(evaluables)),
+        nulos=nulos, real=real, media=media, p=p, ic=ic,
+        tipos=[["A", "Mezcla libre (A)"], ["B", "Por color (B)"], ["2B", "Regla de dos bloques"]],
+        control_positivo={"A": float(pos["A"]), "B": float(pos["B"]), "2B": float(p2)},
+        poder=dict(total=round(100 * float(iny.real), 1), sola=round(100 * float(iny_sola)), sin=round(100 * float(iny.media_azar))),
+        aflojar=aflojar,
+        huanuco3d=huanuco3d,
+        candidatos=candidatos,
+        taller=dict(plantillas={k: [[e, v, c] for e, v, c in vs] for k, vs in plantillas.items()},
+                    colores=[[nombre, cod, viz3d.hex_ascher(cod)] for nombre, cod in taller.COLORES.items()],
+                    reto_colores=["RM", "AB", "PB"]),
+    )
+
+
+theme.estilos(st)
+st.iframe(cuerda.html(get_datos_cuerda()), height="content")
+
+# ---------------------------------------------------------------- método para especialistas
+st.markdown('<div id="metodo"></div>', unsafe_allow_html=True)
+st.header("Método para especialistas", anchor=False)
+st.markdown("Aquí está la regla original del hackatón, la de dos bloques de 2.000, con sus controles. "
+            "Los ajustes cambian sólo esta sección.")
+with st.expander("Ajustes de la regla de dos bloques", expanded=False):
+    aj1, aj2 = st.columns(2, gap="large")
+    target = aj1.slider("Objetivo por bloque", 500, 8000, 2000, 50,
+                        help="El modelo de Huánuco (1549) espera dos bloques de 2.000.")
+    tol_pct = aj1.slider("Tolerancia (± %)", 1, 30, 10, 1,
+                         help="Un quipu es 'compatible' si CADA bloque está dentro de este margen.")
+    mode_label = aj2.radio("Cómo buscar los bloques", ["Quipu completo (método original)", "Ventana libre (mejora)"],
+                           help="Completo: un corte divide todas las colgantes de la ficha en dos. "
+                                "Ventana: dos bloques seguidos en cualquier parte de la ficha.")
+    vac_label = aj2.radio("Valores vacíos", ["Bloque incompleto (bases)", "Vacío = 0 (sensibilidad)"],
+                          help="Según las bases, un vacío deja el bloque incompleto: no es cero.")
+    subs = aj1.toggle("Sumar subsidiarias a su colgante", False,
+                      help="En la ficha de Huánuco las subsidiarias 3.1 y 4.1 NO entran en las sumas, "
+                           "por eso viene apagado.")
+    st.caption(f"Un vacío es un dato que falta, nunca un cero. Datos: Open Quipu (Medium), commit {qc.COMMIT[:7]}.")
 tol = tol_pct / 100
 mode = "completo" if mode_label.startswith("Quipu") else "ventana"
 vacios = "estricto" if vac_label.startswith("Bloque") else "cero"
-st.sidebar.caption(f"Un vacío es un dato que falta, nunca un cero. Datos: Open Quipu (Medium), commit {qc.COMMIT[:7]}.")
 
 arrays = get_arrays(subs)
 rank = get_ranking(target, tol, mode, subs, vacios)
@@ -93,288 +249,8 @@ corpus.index += 1
 top5 = corpus.head(5)
 fq = dict(zip(rank.quipu_id, rank.ficha))
 
-# ---------------------------------------------------------------- encabezado
-theme.header(st)
-tab_res, tab_hc, tab_m, tab_t = st.tabs(["Resultado", "Huánuco y candidatos", "Método", "Taller del quipucamayoc"])
-tab_r, tab_v, tab_d, tab_c = tab_m.tabs(["Ranking de dos bloques", "Visor de quipus", "Detector de casualidad",
-                                         "Conclusiones de dos bloques"])
-R = get_resultados()
-res6, ctl, fich6 = R["r6_resumen"], R["controles"], R["r6_fichas"]
-fich_c = fich6[fich6.quipu_id != "QU1001"]
-pick = lambda c, perfil="Huánuco", d=qc.R6_DELTA: res6[(res6.control == c) & (res6.perfil == perfil)
-                                                       & np.isclose(res6.delta, d)].iloc[0]
-main = pick("A")
-pos = ctl[ctl.prueba == "control positivo QU1001 (D)"].set_index("control").p_inferior
-iny = ctl[ctl.prueba.str.startswith("poder")].iloc[0]
-iny_sola = (R["r6_inyeccion"].query("~se_une_a_vecinas").D_con <= qc.R6_DELTA).mean()
-p2 = ctl[ctl.prueba == "control positivo QU1001 (error)"].p_inferior.iloc[0]
-reconoce = lambda p: "la prueba sí la reconoce" if p < 0.05 else "esta regla no la reconoce"
-
-# ---------------------------------------------------------------- resultado
-with tab_res:
-    M = int((R["r6_nulos"].control == "A").sum())
-    n_piezas = fich_c.quipu_id.nunique()
-    if main.p_exceso < 0.05:
-        frase = "El orden real de las cuerdas se parece a Huánuco más de lo que daría el azar."
-    elif int(main.real) == 0:
-        frase = "Ninguna pieza del corpus se parece a Huánuco más de lo que daría el azar."
-    else:
-        frase = "El parecido con Huánuco no supera al azar."
-    st.header(frase, anchor=False)
-    cifras = [
-        (str(int(main.real)), f"{'pieza' if int(main.real) == 1 else 'piezas'} del corpus parecidas a Huánuco", "real"),
-        (dec(main.media_azar), f"en promedio al mezclar las cuerdas (IC 95 %: {main.ic95_inf:.0f}–{main.ic95_sup:.0f})", "azar"),
-        (dec(main.p_exceso, 3), "valor p: qué tan seguido el azar iguala o supera al orden real", None),
-        (dec(pos["A"], 3), f"valor p de la propia ficha de Huánuco: {reconoce(pos['A'])}", "huanuco"),
-    ]
-    st.markdown(theme.cuenta(cifras, "en-linea"), unsafe_allow_html=True)
-
-    d2 = R["dos_bloques"]
-    row2 = d2[(d2.vacios == "estricto") & np.isclose(d2.tolerancia, 0.10)].iloc[0]
-    n2 = R["dos_bloques_nulos"]
-    nulos = {c: R["r6_nulos"].query("control == @c")[f"{qc.R6_DELTA:.2f}"].astype(int).tolist() for c in "AB"}
-    nulos["2B"] = n2[n2.vacios == "estricto"]["0.10"].astype(int).tolist()
-    reales = {"A": int(pick("A").real), "B": int(pick("B").real), "2B": int(row2.compatibles_reales)}
-    resumen = {c: (pick(c).media_azar, pick(c).p_exceso) for c in "AB"} | {"2B": (row2.promedio_azar, row2.valor_p)}
-    evaluables = fich_c[fich_c.estado == "evaluable"]
-    cercanas = evaluables.sort_values("D").quipu_id.head(3).tolist()
-    tot_cat = sum(x[3] for x in qc.R6_CATEGORIAS)
-    datos_rec = dict(
-        delta=qc.R6_DELTA,
-        cuerdas=[dict(n=int(c), v=int(v), hex=viz3d.hex_ascher(col), claro=col == "W")
-                 for c, v, col, nivel, _ in qc.HUANUCO if nivel == 1 and 7 <= int(c) <= 21],
-        categorias=[dict(nombre=nom.split(" · ")[1], a=a, b=b, sub=h, hex=viz3d.hex_ascher(col), claro=col == "W")
-                    for nom, a, b, h, col in qc.R6_CATEGORIAS],
-        fichas=[dict(q=r.quipu_id, f=int(r.ficha), D=float(r.D), prov=prov(r.quipu_id)) for r in evaluables.itertuples()],
-        embudo=dict(total=len(fich_c), comparables=len(evaluables)),
-        nulos=nulos, real=reales,
-        tipos=[["A", "Mezcla libre (A)"], ["B", "Por color (B)"], ["2B", "Regla de dos bloques"]],
-        cierre={c: f"Con las {fmt(len(nulos[c]))} mezclas, el azar encuentra {dec(m)} en promedio; valor p = {dec(pv, 3)}."
-                for c, (m, pv) in resumen.items()},
-        cuenta=[list(x) for x in cifras],
-        pasos=[
-            dict(corto="Quipu", titulo="Un quipu guarda números en nudos", prueba="Pruébalo: toca una cuerda y lee su número.",
-                 texto="<p>Los quipus son cuerdas de algodón o de lana con nudos, con las que se llevaban cuentas en los "
-                       "Andes. Cada cuerda guarda un número: los nudos de arriba valen más (centenas) y los de abajo, "
-                       "menos. El color ayuda a separar temas.</p><p>Estas son 15 cuerdas de la ficha de Huánuco, la "
-                       "reconstrucción del registro de 1549.</p>"),
-            dict(corto="Huánuco", titulo="La huella de Huánuco: seis grupos", prueba="Pruébalo: toca un grupo para ver sus cuerdas.",
-                 texto=f"<p>En 1549, los chupaychos de Huánuco declararon sus servicios al Inca. La reconstrucción del "
-                       f"hackatón ordena estas cuerdas en seis grupos de colores alternos, que suman {fmt(tot_cat)}.</p>"
-                       "<p>No buscamos las mismas cifras sino las mismas proporciones: la barra de abajo es esa huella.</p>"),
-            dict(corto="Búsqueda", titulo=f"Buscamos la huella en {n_piezas} quipus",
-                 prueba="Pruébalo: toca un punto para ver qué quipu es.",
-                 texto=f"<p>Medimos qué tan lejos queda cada ficha de la huella, de 0 (igual) a 1. Sólo {len(evaluables)} "
-                       f"de {len(fich_c)} fichas tienen seis grupos de colores alternos sin vacíos y se pueden comparar.</p>"
-                       + (f"<p>Ninguna entra en la zona de Huánuco (distancia hasta {dec(qc.R6_DELTA)}). Las más "
-                          f"cercanas, {', '.join(cercanas)}, quedan justo afuera.</p>" if int(main.real) == 0 else
-                          f"<p>{int(main.real)} entran en la zona de Huánuco (distancia hasta {dec(qc.R6_DELTA)}).</p>")),
-            dict(corto="Azar", titulo="¿Y si fuera casualidad? Mezclemos",
-                 prueba="Pruébalo: mezcla una vez, luego todas, y mira dónde queda el orden real.",
-                 texto={"A": "<p>Desordenamos las cuerdas dentro de cada ficha (cada cuerda se lleva su valor y su color) "
-                             "y repetimos la búsqueda. Si el parecido con Huánuco fuera real, el orden verdadero "
-                             "encontraría más piezas que casi todas las mezclas.</p>",
-                        "B": "<p>Ahora los colores quedan en su sitio y sólo se mezclan los valores entre cuerdas del "
-                             "mismo color: una prueba más exigente.</p>",
-                        "2B": "<p>La regla original del hackatón: dos bloques seguidos de 2.000 ±10 %, con el mismo tipo "
-                              "de mezcla. Sirve de comparación.</p>"}),
-            dict(corto="Resultado", titulo="Qué significa", prueba="",
-                 texto=(f"<p>El orden real encuentra {int(main.real)} piezas parecidas a Huánuco; las mezclas, "
-                        f"{dec(main.media_azar)} en promedio. "
-                        + ("El parecido no supera al azar: las cifras de Huánuco aparecen en el corpus por coincidencia."
-                           if main.p_exceso >= 0.05 else "El orden real supera al azar.") + "</p>"
-                        f"<p>La prueba sí funciona: reconoce la propia ficha de Huánuco (p = {dec(pos['A'], 3)}) y "
-                        f"encuentra copias insertadas el {dec(100 * iny.real, 1)} % de las veces. Con un registro "
-                        "aislado, dañado o con otras cifras tiene poco poder.</p>"
-                        "<p>El candidato más cercano, QU0225, sale de un análisis exploratorio: míralo en 3D en la "
-                        "pestaña «Huánuco y candidatos».</p>")),
-        ])
-    st.iframe(viz3d.recorrido_html(datos_rec), height="content")
-
-    neg = ("<strong>Resultado negativo.</strong> Con el umbral calibrado, la regla de seis categorías no encuentra en el "
-           "corpus más piezas parecidas a Huánuco que el azar. Frente a un registro aislado, dañado o con otras cifras, "
-           "la prueba tiene poco poder." if main.p_exceso >= 0.05 else
-           "<strong>Resultado positivo</strong> con el umbral calibrado; revisar las piezas una por una.")
-    st.markdown(theme.limites([
-        neg,
-        "<strong>Exploratorio.</strong> Los otros patrones (valores grandes primero, color ligado a la magnitud, patrón "
-        "6G) se buscaron después de este resultado.",
-        "<strong>Candidato, no confirmación.</strong> QU0225 es la pieza más cercana a una estructura de Huánuco; "
-        "falta que la revise un arqueólogo.",
-    ]), unsafe_allow_html=True)
-
-    with st.expander("Cómo se midió y qué tan fuerte es la prueba"):
-        perfil = ", ".join(str(x[3]) for x in qc.R6_CATEGORIAS[:-1]) + f" y {qc.R6_CATEGORIAS[-1][3]}"
-        st.markdown(f"""
-1. En cada ficha buscamos 6 tramos de color seguidos que alternen dos colores (A-B-A-B-A-B), sin vacíos.
-2. Comparamos sus subtotales con las proporciones de las cuerdas 7–21 de Huánuco ({perfil}) mediante una
-   distancia D que va de 0 (iguales) a 1.
-3. Una pieza se parece a Huánuco si D ≤ {dec(qc.R6_DELTA)}. Ese umbral se calibró sólo con la ficha de Huánuco,
-   antes de mirar el corpus.
-4. Repetimos la búsqueda en {fmt(M)} mezclas de las cuerdas dentro de cada ficha y contamos cuántas veces el azar
-   iguala o supera al orden real.
-
-**Qué tan fuerte es la prueba**
-- **Reconoce a Huánuco.** La ficha QU1001 da D = 0 y p = {dec(pos['A'], 3)} (control A) y {dec(pos['B'], 3)}
-  (control B). La regla de dos bloques, en cambio, no la reconoce (p = {dec(p2, 3)}).
-- **Encuentra copias insertadas.** Al insertar las cuerdas 7–21 de Huánuco con ±20 % de ruido en 200 fichas reales,
-  la detecta en el {dec(100 * iny.real, 1)} % de los casos ({100 * iny_sola:.0f} % si el bloque no se une por color con
-  sus vecinas), frente a {100 * iny.media_azar:.0f} % sin inyección.
-- **Su límite.** Detecta dos o más copias bien conservadas del tramo local; frente a un registro aislado, dañado o con
-  otras cifras tiene poco poder (README, «Alcance del resultado negativo»).""")
-    with st.expander("Detalles técnicos"):
-        t_conteo, t_delta, t_espec, t_fichas = st.tabs(["Conteos", "Umbral δ", "Especificidad", "Fichas evaluables"])
-        with t_conteo:
-            for c, nombre in (("A", "Control A"), ("B", "Control B"), ("2B", "Regla de dos bloques")):
-                vals = np.asarray(nulos[c])
-                st.markdown(f"**{nombre}**: orden real {reales[c]}; mezclas por número de piezas encontradas: "
-                            + ", ".join(f"{v} → {int((vals == v).sum())}" for v in range(vals.min(), vals.max() + 1)) + ".")
-        with t_delta:
-            st.plotly_chart(viz.delta_curve_fig(res6[(res6.control == "A") & (res6.perfil == "Huánuco")], qc.R6_DELTA),
-                            width="stretch")
-        with t_espec:
-            spec = pd.DataFrame([dict(perfil=pf, proporciones=", ".join(str(x) for x in qc.R6_PERFILES[pf]), δ=d,
-                                      orden_real=int(r.real), media_mezclas=round(r.media_azar, 2),
-                                      valor_p=round(r.p_exceso, 3))
-                                 for pf in qc.R6_PERFILES for d in (qc.R6_DELTA, 0.20) for r in [pick("A", pf, d)]])
-            st.dataframe(spec, hide_index=True, width="stretch")
-            h20, plano = pick("A", d=0.20), pick("A", "plano", 0.20)
-            st.markdown(f"""
-Con un umbral laxo (δ = 0,20) aparecen {int(h20.real)} piezas frente a {dec(h20.media_azar)} al azar
-(p = {dec(h20.p_exceso, 3)}): el orden real sí tiene estructura (tramos de color alternos con subtotales parecidos).
-Pero no es propia de Huánuco: el perfil plano (seis partes iguales) la capta mejor ({int(plano.real)} frente a
-{dec(plano.media_azar)}). Es una regularidad del corpus, no una firma de Huánuco.""")
-        with t_fichas:
-            for c in "AB":
-                evr = ctl[(ctl.prueba == "fichas evaluables") & (ctl.control == c)].iloc[0]
-                st.markdown(f"Control {c}: {int(evr.real)} fichas evaluables en el orden real frente a "
-                            f"{dec(evr.media_azar, 1)} en las mezclas (IC 95 %: {evr.ic95_inf:.0f}–{evr.ic95_sup:.0f}).")
-            st.dataframe(fich_c.estado.value_counts().reindex(qc.R6_ESTADOS).rename("fichas")
-                         .rename_axis("estado en el orden real"), width="stretch")
-    with st.expander("Otros patrones (exploratorios)"):
-        st.markdown("""
-- Se buscaron después del resultado negativo y se confirmaron en una mitad del corpus que no se usó para buscarlos:
-  valores grandes primero, y el color y el grupo ligados a la magnitud. Son compatibles con el género del modelo,
-  pero no exclusivos de Huánuco.
-- El patrón «6G» (cuerdas 7–12 de Huánuco) deja tres candidatos; QU0225 es el más cercano. Se ve en la pestaña
-  **Huánuco y candidatos**.
-- Cifras y planes de cada análisis: README, «Otros patrones».""")
-
-# ---------------------------------------------------------------- Huánuco y candidatos
-CAND_6G = {"QU0225": (32, 37), "QU0158": (39, 44), "QU0007": (105, 110)}  # cuerdas del README (patrón 6G)
-with tab_hc:
-    fichas = get_fichas()
-    fh = fichas[("QU1001", 1)]
-    top = fich_c[np.isfinite(fich_c.D)].sort_values("D").head(6)
-    rk2 = get_ranking(2000.0, 0.10, "completo", False, "cero")
-    top2 = rk2[rk2.quipu_id != "QU1001"].head(3).set_index("quipu_id")
-    dD = dict(zip(zip(top.quipu_id, top.ficha), top.D))
-    TIPOS = {"Patrón 6G (exploratorio)": ("6G", "Las cuerdas 7–12 de Huánuco: cuatro cuerdas de un color que repiten un "
-                                                "par de valores (a b a b) y dos de otro color (c d)."),
-             "Seis categorías": ("R6", f"Las 6 fichas más cercanas al perfil de las cuerdas 7–21 de Huánuco; el umbral "
-                                       f"calibrado es D ≤ {dec(qc.R6_DELTA)}."),
-             "Dos bloques de 2.000": ("2B", "La regla original del hackatón: dos bloques seguidos que sumen 2.000 ±10 %.")}
-    opciones = {"6G": [(q, 1) for q in CAND_6G], "R6": [(q, int(fi)) for q, fi in zip(top.quipu_id, top.ficha)],
-                "2B": [(q, int(top2.ficha[q])) for q in top2.index]}
-    etiquetas = {"6G": lambda q, fi: f"{q} ({prov(q)}), cuerdas {CAND_6G[q][0]}–{CAND_6G[q][1]}",
-                 "R6": lambda q, fi: f"{q} ({prov(q)}), ficha {fi}: D = {dec(dD[(q, fi)], 3)}",
-                 "2B": lambda q, fi: f"{q} ({prov(q)}): bloques de {fmt(top2.bloque_1[q])} y {fmt(top2.bloque_2[q])}"}
-
-    tipo_l = st.segmented_control("Tipo de parecido", list(TIPOS), default=list(TIPOS)[0]) or list(TIPOS)[0]
-    tipo, explica = TIPOS[tipo_l]
-    sel, vista = st.columns([3, 1], vertical_alignment="bottom")
-    q, fi = sel.selectbox("Candidato", opciones[tipo], format_func=lambda o: etiquetas[tipo](*o), help=explica)
-    plana = vista.toggle("Vista plana (2D)", False, help="El mismo dibujo en dos dimensiones, sin 3D.")
-    st.caption(explica)
-    fc = fichas[(q, fi)]
-    if tipo == "R6":
-        _, cat_h, _ = qc.r6_view(fh)
-        qa_c, cat_c, D_c = qc.r6_view(fc)
-        nombres = [x[0].split(" · ")[1] for x in qc.R6_CATEGORIAS]
-        rangos_h, rangos_c = [list(range(a, b)) for a, b in cat_h], [list(range(a, b)) for a, b in cat_c]
-        marcas_h = [(r[0], r[-1], str(m + 1)) for m, r in enumerate(rangos_h)]
-        marcas_c = [(r[0], r[-1], str(m + 1)) for m, r in enumerate(rangos_c)]
-        h_vals = [x[3] for x in qc.R6_CATEGORIAS]
-        c_vals = [float(np.nansum(fc.values[r])) for r in rangos_c]
-        que = "las seis categorías"
-    elif tipo == "6G":
-        a6, b6 = CAND_6G[q]
-        pc, ph = [i for i, o in enumerate(fc.orders) if a6 <= o <= b6], [i for i, o in enumerate(fh.orders) if 7 <= o <= 12]
-        rangos_h, rangos_c = [[i] for i in ph], [[i] for i in pc]
-        marcas_h = [(i, i, "ababcd"[m]) for m, i in enumerate(ph)]
-        marcas_c = [(i, i, "ababcd"[m]) for m, i in enumerate(pc)]
-        nombres = [f"{'ababcd'[m]}: cuerda {fh.orders[i]:.0f} y {fc.orders[j]:.0f}" for m, (i, j) in enumerate(zip(ph, pc))]
-        h_vals, c_vals = [float(fh.values[i]) for i in ph], [float(fc.values[i]) for i in pc]
-        que = f"las cuerdas 7–12 de Huánuco y {a6}–{b6} de {q}"
-    else:
-        r2 = top2.loc[q]
-        qa2 = get_arrays(False)[(q, fi)]
-        fin = lambda g: qa2.group_starts[g] if g < qa2.n_groups else len(qa2.values)
-        i, j, k = int(r2.g_ini), int(r2.g_corte), int(r2.g_fin)
-        bloques = [set(qa2.cord_ids[qa2.group_starts[i]:fin(j)]), set(qa2.cord_ids[qa2.group_starts[j]:fin(k)])]
-        modelo = [{"huanuco:cord:" + s for s in qc.HUANUCO_ESTATAL}, {"huanuco:cord:" + s for s in qc.HUANUCO_LOCAL}]
-        rangos_h = [posiciones(fh, ids) for ids in modelo]
-        rangos_c = [posiciones(fc, ids) for ids in bloques]
-        nombres = ["estatal / bloque 1", "local / bloque 2"]
-        h_vals = [float(np.nansum(fh.values[r])) for r in rangos_h]
-        c_vals = [float(np.nansum(fc.values[r])) for r in rangos_c]
-        marcas_h = sum((viz3d.tramos(r, f"{n} = {fmt(v)}") for r, n, v in zip(rangos_h, ("estatal", "local"), h_vals)), [])
-        marcas_c = sum((viz3d.tramos(r, f"bloque {m + 1} = {fmt(v)}") for m, (r, v) in enumerate(zip(rangos_c, c_vals))), [])
-        que = "los tramos estatal y local de Huánuco y los dos bloques del candidato"
-
-    vit, cta = st.columns([7, 5], gap="large")
-    with vit:
-        if plana:
-            for f_, rangos, ttl in ((fh, rangos_h, "QU1001, Huánuco (modelo)"), (fc, rangos_c, f"{q}, ficha {fi}")):
-                qa_f, _, _ = qc.r6_view(f_)
-                st.plotly_chart(viz.draw_quipu(qa_f, cords, title=ttl, categories=[(r[0], r[-1] + 1) for r in rangos]
-                                               if tipo != "2B" else None), width="stretch")
-        else:
-            on_h = {fh.cord_ids[i] for r in rangos_h for i in r}
-            on_c = {fc.cord_ids[i] for r in rangos_c for i in r}
-            viz3d.mostrar(st, [viz3d.fila(cords, "QU1001", 1, on=on_h, marcas=marcas_h),
-                               viz3d.fila(cords, q, fi, on=on_c, marcas=marcas_c)], "vitrina",
-                          f"Arriba, la ficha de Huánuco QU1001; abajo, {q}. En color, {que}; el resto en gris.", alto=700)
-        museo = meta.museum.get(q)
-        st.caption(f"Arriba, QU1001 (Huánuco, reconstrucción del modelo). Abajo, {q} ({prov(q)})"
-                   + (f", {museo}." if pd.notna(museo) else "."))
-    with cta:
-        th, tc = sum(h_vals), sum(c_vals)
-        filas_t = "".join(f"<tr><td>{n}</td><td class='n'>{fmt(h)}</td><td class='n'>{dec(100 * h / th, 1)}&nbsp;%</td>"
-                          f"<td class='n'>{fmt(v)}</td><td class='n'>{dec(100 * v / tc, 1) if tc else '—'}&nbsp;%</td></tr>"
-                          for n, h, v in zip(nombres, h_vals, c_vals))
-        st.markdown(f"<table class='cuenta-tabla'><thead><tr><th></th><th class='n'>Huánuco</th><th></th><th class='n'>{q}</th>"
-                    f"<th></th></tr></thead><tbody>{filas_t}</tbody></table>", unsafe_allow_html=True)
-        if tipo == "R6":
-            st.markdown(theme.cuenta([(dec(D_c, 3), f"distancia D al perfil de Huánuco; el umbral calibrado es "
-                                                    f"δ = {dec(qc.R6_DELTA)}", None)]), unsafe_allow_html=True)
-            veredicto = ("No llega al umbral: es de las más parecidas del corpus, pero no lo bastante."
-                         if D_c > qc.R6_DELTA else "Está dentro del umbral.")
-        elif tipo == "6G":
-            veredicto = ("Repite un par de valores en un color y luego, en otro color, cambia de escala, como las cuerdas "
-                         "7–12 de Huánuco. La distancia D6 de cada candidato está en el README (patrón 6G).")
-        else:
-            veredicto = (f"La regla de dos bloques no supera al azar en el corpus ni reconoce a la propia ficha de "
-                         f"Huánuco (p = {dec(p2, 3)}). Detalle en la pestaña Método.")
-        if tc:
-            st.plotly_chart(viz.proporciones_fig(nombres, [100 * h / th for h in h_vals], [100 * v / tc for v in c_vals], q),
-                            width="stretch", config={"displayModeBar": False})
-        st.markdown(theme.limites([veredicto, "<strong>Candidato para que lo revise un arqueólogo, no una "
-                                              "confirmación.</strong>"]), unsafe_allow_html=True)
-    if tipo == "R6":
-        with st.expander("Tabla completa de las seis categorías"):
-            tabla = pd.DataFrame([{"categoría": nom, "Huánuco: cuerdas": f"{a}–{b}" if a != b else str(a),
-                                   "Huánuco: color": col, "Huánuco: subtotal": h, "Huánuco: %": round(100 * h / th, 1),
-                                   "candidato: cuerdas": f"{fc.orders[r[0]]:.0f}–{fc.orders[r[-1]]:.0f}" if len(r) > 1
-                                   else f"{fc.orders[r[0]]:.0f}",
-                                   "candidato: color": fc.colors[r[0]], "candidato: subtotal": v,
-                                   "candidato: %": round(100 * v / tc, 1),
-                                   "|diferencia| (puntos)": round(abs(100 * v / tc - 100 * h / th), 1)}
-                                  for (nom, a, b, h, col), r, v in zip(qc.R6_CATEGORIAS, rangos_c, c_vals)])
-            st.dataframe(tabla, hide_index=True, width="stretch",
-                         column_config={"candidato: subtotal": st.column_config.NumberColumn(format="%.0f")})
-            st.caption("D = ½ · Σ |% candidato − % Huánuco|. La regla sólo exige que alternen dos colores, no que sean "
-                       "los mismos de Huánuco (AB y W).")
+tab_r, tab_v, tab_d, tab_c = st.tabs(["Ranking de dos bloques", "Visor de quipus", "Detector de casualidad",
+                                      "Conclusiones de dos bloques"])
 
 # ---------------------------------------------------------------- ranking
 with tab_r:
@@ -389,7 +265,7 @@ with tab_r:
 
     st.subheader("Ranking en vivo", anchor=False)
     st.caption(f"Puntaje = 1 − error / {fmt(2*target)} − 0,5 × % de vacíos, donde error = |bloque 1 − {fmt(target)}| + "
-               f"|bloque 2 − {fmt(target)}|. Los ajustes de la barra lateral recalculan la tabla al instante.")
+               f"|bloque 2 − {fmt(target)}|. Los ajustes de la regla de dos bloques recalculan la tabla al instante.")
     show = rank.copy()
     show.insert(1, "procedencia", show.quipu_id.map(meta.provenance).fillna("sin dato"))
     show.insert(2, "museo", show.quipu_id.map(meta.museum).fillna(""))
@@ -553,7 +429,7 @@ with tab_c:
 4. **Control positivo:** la propia ficha de Huánuco (QU1001) pasada por el mismo detector obtiene p = {p_ref:.2f}.
    Es decir, **la regla "dos bloques de 2.000" por sí sola no puede distinguir ni siquiera al modelo verdadero del azar**:
    le falta poder estadístico. Para reconocer el género de Huánuco habría que usar sus subdivisiones (800 + 700 + 500)
-   y sus series de color, no sólo los dos totales: eso hace la regla de seis categorías de la pestaña «Resultado».
+   y sus series de color, no sólo los dos totales: eso hace la regla de seis categorías del relato, arriba en esta página.
 5. Procedencia del top 5: {procs}. {hu}
 """)
     with st.expander("Qué no pudimos comprobar y qué mejoramos"):
@@ -572,105 +448,3 @@ with tab_c:
 """)
     st.caption("Uso de IA: el código, los textos y los gráficos se desarrollaron con ayuda de Claude (Anthropic); "
                "el método y las decisiones fueron revisados por el equipo. Ver README.")
-
-# ---------------------------------------------------------------- taller
-with tab_t:
-    modo_t = st.segmented_control("Qué quieres hacer", ["Construir mi quipu", "Leer un quipu"],
-                                  default="Construir mi quipu") or "Construir mi quipu"
-    if modo_t == "Construir mi quipu":
-        PLANTILLAS = {
-            "Una fecha": [("Día", 29, "Blanco (algodón)"), ("Mes", 11, "Amarillo"), ("Año", 2026, "Rojo (cochinilla)")],
-            "Mi edad y mi familia": [("Mi edad", 27, "Marrón claro (alpaca)"), ("Personas en casa", 5, "Azul índigo"),
-                                     ("Hermanos", 2, "Rojo (cochinilla)")],
-            "Como en Huánuco: servicios": [("Cultivar", 800, "Blanco (algodón)"), ("Construir", 700, "Marrón oscuro"),
-                                           ("Tejer", 500, "Marrón claro (alpaca)")],
-            "Empiezo de cero": [("Cuerda 1", 1, "Blanco (algodón)")],
-        }
-        izq, der = st.columns([5, 7], gap="large")
-        with izq:
-            plantilla = st.selectbox("Idea de partida (luego puedes cambiar todo)", list(PLANTILLAS))
-            if st.session_state.get("_plantilla") != plantilla:
-                st.session_state._plantilla = plantilla
-                st.session_state.cuerdas = [dict(etiqueta=e, valor=v, color=c) for e, v, c in PLANTILLAS[plantilla]]
-            cuerdas = st.session_state.cuerdas
-            st.caption("Cada cuerda guarda un número de 0 a 9.999; el color dice de qué trata.")
-            for i, c in enumerate(cuerdas):
-                a, b, d, e = st.columns([3, 2, 3, 2], vertical_alignment="bottom")
-                vis = "visible" if i == 0 else "collapsed"
-                c["etiqueta"] = a.text_input("Qué registra", c["etiqueta"], key=f"et{i}{plantilla}", max_chars=18,
-                                             label_visibility=vis)
-                c["valor"] = int(b.number_input("Número", 0, 9999, int(c["valor"]), key=f"va{i}{plantilla}",
-                                                label_visibility=vis))
-                c["color"] = d.selectbox("Color", list(taller.COLORES), list(taller.COLORES).index(c["color"]),
-                                         key=f"co{i}{plantilla}", label_visibility=vis)
-                if e.button("Quitar", key=f"del{i}{plantilla}", help="Quitar esta cuerda", disabled=len(cuerdas) == 1):
-                    cuerdas.pop(i)
-                    st.rerun()
-            if st.button("Añadir cuerda", disabled=len(cuerdas) >= 8):
-                cuerdas.append(dict(etiqueta=f"Cuerda {len(cuerdas) + 1}", valor=1, color="Blanco (algodón)"))
-                st.rerun()
-            total_on = st.toggle("Añadir una cuerda de total", True,
-                                 help="Los contadores inca registraban sumas en cuerdas aparte.")
-            tot = sum(c["valor"] for c in cuerdas)
-            if total_on and tot > 9999:
-                st.warning("El total pasa de 9.999 y no cabe en una cuerda de este taller: no la dibujo.")
-            nombre = st.text_input("Nombre de tu quipu", "Mi quipu")
-        dib = [dict(etiqueta=c["etiqueta"], valor=c["valor"], color=taller.COLORES[c["color"]]) for c in cuerdas]
-        if total_on and tot <= 9999:
-            dib.append(dict(etiqueta="Total", valor=tot, color="W", total=True))
-        fila_t = viz3d.fila_taller(dib) | {"id": nombre}
-        resumen = f"Tu quipu «{nombre}» con {len(dib)} cuerdas: " + "; ".join(f"{c['etiqueta']} = {c['valor']}" for c in dib)
-        with der:
-            viz3d.mostrar(st, [fila_t], "taller", resumen, alto=880)
-        with st.expander("Cómo se convierte cada cifra en nudos"):
-            st.markdown("Las cifras se leen de arriba (junto a la cuerda principal) hacia abajo: millares, centenas, "
-                        "decenas y unidades.\n"
-                        "- **Nudos simples**: en millares, centenas y decenas, tantos nudos como la cifra.\n"
-                        "- **Nudo largo**: sólo en las unidades, con tantas vueltas como la cifra (2 a 9).\n"
-                        "- **Nudo en ocho**: el 1 de las unidades. El cero es un espacio sin nudos.")
-            for c in dib:
-                st.markdown(f"- **{c['etiqueta']} = {c['valor']:,}**".replace(",", ".") + f": {taller.explicar(c['valor'])}")
-        with st.expander("Vista plana y descargas"):
-            fig_t = taller.dibujar(dib, nombre)
-            st.plotly_chart(fig_t, width="stretch")
-            d1, d2 = st.columns(2)
-            d1.download_button("Descargar mi quipu en 3D (página HTML)", viz3d.html([fila_t], "taller", resumen),
-                               file_name="mi_quipu.html", mime="text/html")
-            d2.download_button("Descargar los datos (mismo formato que el corpus)",
-                               taller.tabla(dib).to_csv(index=False).encode("utf-8-sig"),
-                               file_name="mi_quipu.csv", mime="text/csv")
-
-    else:
-        st.markdown("Mira los nudos de arriba hacia abajo (millares, centenas, decenas y unidades) y escribe el "
-                    "número de cada cuerda.")
-        a_, b_ = st.columns([3, 1], vertical_alignment="bottom")
-        nivel = a_.radio("Dificultad", ["Fácil (hasta 99)", "Medio (hasta 999)", "Difícil (hasta 9.999)"], horizontal=True)
-        tope = {"F": 99, "M": 999, "D": 9999}[nivel[0]]
-        if st.session_state.get("_nivel") != nivel or "reto" not in st.session_state:
-            st.session_state._nivel = nivel
-            st.session_state.reto = None
-        if b_.button("Otro quipu") or st.session_state.reto is None:
-            rng = np.random.default_rng()
-            st.session_state.reto = [int(v) for v in rng.integers(1, tope + 1, 3)]
-            st.session_state.reto_id = int(rng.integers(1e9))
-        reto = st.session_state.reto
-        cols_r = ["RM", "AB", "PB"]
-        dib = [dict(etiqueta=f"Cuerda {chr(65 + i)}", valor=v, color=cols_r[i]) for i, v in enumerate(reto)]
-        izq, der = st.columns([7, 5], gap="large")
-        with izq:
-            viz3d.mostrar(st, [viz3d.fila_taller(dib)], "reto", "Tres cuerdas con nudos: A, B y C. Lee el número de "
-                                                                  "cada una.", alto=760)
-        with der:
-            with st.form(f"reto{st.session_state.reto_id}"):
-                resp = [st.number_input(f"Cuerda {chr(65 + i)}", 0, 9999, 0, key=f"r{i}{st.session_state.reto_id}")
-                        for i in range(3)]
-                ok = st.form_submit_button("Comprobar")
-            if ok:
-                aciertos = sum(int(a == b) for a, b in zip(resp, reto))
-                if aciertos == 3:
-                    st.success("3 de 3. Ya lees quipus como un khipukamayuq.")
-                else:
-                    st.warning(f"{aciertos} de 3. Revisa la explicación y vuelve a intentarlo, o pide otro quipu.")
-                for i, (a, b) in enumerate(zip(resp, reto)):
-                    st.markdown(f"{'Correcto' if a == b else 'Incorrecto'}: **Cuerda {chr(65 + i)} = {b:,}**".replace(",", ".")
-                                + f" (escribiste {a:,})".replace(",", ".") + f". {taller.explicar(b)}")
