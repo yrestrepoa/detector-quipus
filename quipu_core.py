@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from numpy.lib.stride_tricks import sliding_window_view
 
 # ---------------------------------------------------------------------------
 # 1. Datos
@@ -391,7 +392,135 @@ def target_curve(arrays, targets, tol=0.10, mode="completo", exclude=("QU1001",)
 
 
 # ---------------------------------------------------------------------------
-# 5. Colores Ascher (tabla okr_ascher_color_dc de Open Quipu, edición Large)
+# 5. Regla de seis categorías (R6)
+# ---------------------------------------------------------------------------
+# Cuerdas 7–21 de la ficha QU1001 = las seis categorías del tramo local
+# (Alejo Rojas, diapositivas 5–7): categoría, primera y última cuerda,
+# subtotal y color en la ficha. Total 1.380 = 800 + 580.
+R6_CATEGORIAS = [
+    ("1 · Extractores", 7, 10, 360, "AB"),
+    ("2 · Tejedores", 11, 12, 440, "W"),
+    ("3 · Pastores", 13, 13, 240, "AB"),
+    ("4 · Productores", 14, 17, 180, "W"),
+    ("5 · Cazadores", 18, 18, 40, "AB"),
+    ("6 · Artesanos", 19, 21, 120, "W"),
+]
+# Perfiles de proporciones. "Huánuco" es el de la regla; los demás sirven
+# para probar si lo que se detecta es propio de Huánuco (especificidad).
+R6_PERFILES = {
+    "Huánuco": [c[3] for c in R6_CATEGORIAS],
+    "invertido": [c[3] for c in R6_CATEGORIAS][::-1],
+    "plano": [1] * 6,
+    "creciente": [1, 2, 3, 4, 5, 6],
+}
+R6_DELTA = 0.10          # calibrado sólo con Huánuco (calibrate_delta)
+R6_ESTADOS = ["menos de 6 tramos de color", "6+ tramos, ninguna ventana completa",
+              "ventana completa, ninguna alterna", "evaluable"]
+
+
+@dataclass
+class Ficha:
+    quipu_id: str
+    record_index: int
+    values: np.ndarray    # valor de cada colgante, en recorded_order (NaN = vacío)
+    colors: np.ndarray    # primer color de color_pattern (antes de «|»); None = ausente
+    codes: np.ndarray     # código entero del color; < 0 = ausente (distinto en cada cuerda)
+    cord_ids: np.ndarray
+    orders: np.ndarray    # recorded_order
+
+
+def color_codes(colors) -> np.ndarray:
+    """Un entero por color; cada color ausente recibe su propio código negativo
+    para que nunca se una a otro tramo."""
+    codes = pd.factorize(pd.Series(list(colors), dtype=object))[0]
+    unk = codes < 0
+    codes[unk] = -1 - np.arange(unk.sum())
+    return codes
+
+
+def build_fichas(cords: pd.DataFrame) -> dict[tuple[str, int], Ficha]:
+    """Colgantes de cada ficha en recorded_order (desempate por cord_id)."""
+    p = cords[cords.okr_level == 1].sort_values(["quipu_id", "record_index", "recorded_order", "cord_id"])
+    first = [c.split("|")[0].strip() or None if isinstance(c, str) else None for c in p.color_pattern]
+    p = p.assign(_col=first)
+    out = {}
+    for (q, ri), d in p.groupby(["quipu_id", "record_index"], sort=True):
+        cols = d._col.values
+        out[(q, int(ri))] = Ficha(q, int(ri), d.total_value.values.astype(float), cols, color_codes(cols),
+                                  d.cord_id.values, d.recorded_order.values)
+    return out
+
+
+def _profiles(perfiles) -> np.ndarray:
+    H = np.atleast_2d(np.asarray(perfiles, float))
+    return H / H.sum(1, keepdims=True)
+
+
+def r6_eval(values: np.ndarray, codes: np.ndarray, H: np.ndarray):
+    """La misma evaluación para el orden real y para cada mezcla.
+    1. Tramos = rachas máximas de cuerdas seguidas con el mismo color.
+    2. Ventana = 6 tramos seguidos; completa si no tiene vacíos ni colores
+       ausentes y suma > 0; evaluable si además alterna A-B-A-B-A-B.
+    3. D = ½·Σ|p_i − h_i| con p_i = subtotal del tramo / total de la ventana.
+    H: (P, 6) perfiles normalizados. Devuelve (estado, D, ventana, starts):
+    estado = índice en R6_ESTADOS, D = (P,) mínima por perfil (inf si no hay
+    ventana evaluable), ventana = (P,) primer tramo de la mejor ventana."""
+    P = H.shape[0]
+    starts = np.flatnonzero(np.r_[True, codes[1:] != codes[:-1]])
+    none = np.full(P, np.inf), np.full(P, -1)
+    if len(starts) < 6:
+        return 0, *none, starts
+    sums = np.add.reduceat(np.nan_to_num(values), starts)
+    bad = np.add.reduceat((np.isnan(values) | (codes < 0)).astype(int), starts) > 0
+    W = sliding_window_view(sums, 6)
+    tot = W.sum(1)
+    complete = ~sliding_window_view(bad, 6).any(1) & (tot > 0)
+    if not complete.any():
+        return 1, *none, starts
+    C = sliding_window_view(codes[starts], 6)
+    ok = complete & (C[:, 0] == C[:, 2]) & (C[:, 2] == C[:, 4]) & (C[:, 1] == C[:, 3]) & (C[:, 3] == C[:, 5])
+    if not ok.any():
+        return 2, *none, starts
+    idx = np.flatnonzero(ok)
+    D = 0.5 * np.abs(W[idx] / tot[idx, None] - H[:, None, :]).sum(2)
+    best = D.argmin(1)
+    return 3, D[np.arange(P), best], idx[best], starts
+
+
+def r6_window(f: Ficha, w: int, starts: np.ndarray) -> tuple[int, int]:
+    """Posiciones [a, b) de las cuerdas de la ventana que empieza en el tramo w."""
+    return int(starts[w]), int(starts[w + 6]) if w + 6 < len(starts) else len(f.values)
+
+
+def r6_table(fichas: dict[tuple[str, int], Ficha], perfil="Huánuco") -> pd.DataFrame:
+    """Una fila por ficha: estado, D mínima y su ventana (en recorded_order)."""
+    H = _profiles(R6_PERFILES[perfil])
+    rows = []
+    for (q, ri), f in fichas.items():
+        est, D, w, starts = r6_eval(f.values, f.codes, H)
+        a, b = r6_window(f, int(w[0]), starts) if est == 3 else (0, 0)
+        rows.append(dict(quipu_id=q, ficha=ri, colgantes=len(f.values), tramos=len(starts),
+                         estado=R6_ESTADOS[est], D=D[0],
+                         orden_ini=f.orders[a] if b else np.nan, orden_fin=f.orders[b - 1] if b else np.nan,
+                         cuerdas_ventana=b - a))
+    return pd.DataFrame(rows)
+
+
+def calibrate_delta(ruido=0.30, cobertura=0.95, rejilla=(0.05, 0.10, 0.15, 0.20, 0.25), R=5000, seed=0):
+    """Calibra δ SÓLO con Huánuco: R copias de la ficha QU1001 con cada valor
+    multiplicado por U(1−ruido, 1+ruido) y redondeado. δ = el menor valor de
+    la rejilla que reconoce a Huánuco (D ≤ δ) en al menos `cobertura` de ellas.
+    Devuelve (δ, tabla de cobertura por δ, D de cada copia)."""
+    f, H = build_fichas(huanuco_cords())[("QU1001", 1)], _profiles(R6_PERFILES["Huánuco"])
+    rng = np.random.default_rng(seed)
+    d = np.array([r6_eval(np.round(f.values * rng.uniform(1 - ruido, 1 + ruido, len(f.values))), f.codes, H)[1][0]
+                  for _ in range(R)])
+    tabla = pd.DataFrame(dict(delta=rejilla, cobertura=[(d <= x).mean() for x in rejilla]))
+    return float(tabla[tabla.cobertura >= cobertura].delta.min()), tabla, d
+
+
+# ---------------------------------------------------------------------------
+# 6. Colores Ascher (tabla okr_ascher_color_dc de Open Quipu, edición Large)
 # ---------------------------------------------------------------------------
 ASCHER_RGB = {
     "0B": (0.392, 0.251, 0.059, "moderate olive brown"),

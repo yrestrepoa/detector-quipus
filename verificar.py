@@ -53,4 +53,19 @@ real, _, p = qc.permutation_test(qa, T, "completo", 1000, 0)
 print(f"   grupos {qa.n_groups}: {sums} | error real {real:.0f} | p = {p:.3f}")
 assert qa.n_groups == 7 and sums == [800, 700, 800, 580, 148, 500, 500] and abs(p - 0.50) <= 0.05
 
+print("5. Regla de seis categorías (R6): estructura")
+t = qc.r6_table(qc.build_fichas(cords))
+h = t[t.quipu_id == "QU1001"].iloc[0]
+c = t[t.quipu_id != "QU1001"]
+n = c.estado.value_counts().reindex(qc.R6_ESTADOS).tolist()
+print(f"   QU1001: D = {h.D:.3f} en las cuerdas {h.orden_ini:.0f}–{h.orden_fin:.0f}")
+print(f"   {len(c)} fichas del corpus: {dict(zip(qc.R6_ESTADOS, n))}")
+assert h.D == 0 and (h.orden_ini, h.orden_fin) == (7, 21)
+assert len(c) == 587 and n[0] == 154 and n[1] == 156 and n[2] + n[3] == 277 and n[3] == 61
+
+print("6. Calibración de δ sólo con Huánuco (ruido ±30 %, 5.000 copias, semilla 0)")
+delta, tabla, d = qc.calibrate_delta()
+print(tabla.to_string(index=False), f"\n   δ = {delta} | percentil 95 de D = {np.percentile(d, 95):.3f}")
+assert delta == qc.R6_DELTA == 0.10
+
 print("\nTodo OK")
