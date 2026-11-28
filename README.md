@@ -10,6 +10,34 @@
 ## La idea en 30 segundos
 En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo del hackatón propone que el registro se ordenó en **dos bloques de 2.000** (estatal 2.000 y local 1.880). Buscamos en el corpus Open Quipu los quipus con dos bloques seguidos de cuerdas colgantes que sumen cerca de 2.000 cada uno, elegimos un top 5 y, sobre todo, **medimos si ese parecido aparecería igual por azar**.
 
+## Plan de análisis (fijado antes de correr la prueba sobre el corpus)
+**Pregunta (nivel 3):** ¿las correspondencias con el modelo de Huánuco aparecen más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha?
+
+**Regla de seis categorías (R6).** El perfil son las cuerdas 7–21 de la ficha QU1001, que forman las seis categorías del tramo local (Alejo Rojas, diapositivas 5–7): 360 · 440 · 240 · 180 · 40 · 120 (total 1.380 = 800 + 580), con colores alternos AB · W · AB · W · AB · W según la ficha.
+1. Unidad: la ficha (`quipu_id`, `record_index`). Colgantes (`okr_level = 1`) en `recorded_order`, con desempate por `cord_id`.
+2. Tramos de color: rachas máximas de cuerdas seguidas con el mismo color (la primera expresión de `color_pattern`, antes de «|»). Un color ausente forma su propio tramo, que nunca se une a otro.
+3. Ventana: 6 tramos seguidos. Es evaluable si no tiene vacíos ni colores ausentes, suma más de 0 y sus colores alternan A-B-A-B-A-B (dos colores cualesquiera).
+4. Distancia D = ½·Σ|pᵢ − hᵢ| (de 0 a 1), con pᵢ = subtotal del tramo i / total de la ventana y hᵢ la proporción de Huánuco. Por ficha se guarda la D mínima y su ventana; por pieza, la menor de sus fichas.
+5. Una pieza se parece a Huánuco si D ≤ δ.
+
+**δ = 0,10, calibrado sólo con Huánuco** (sin usar el corpus): 5.000 copias de la ficha QU1001 con cada valor multiplicado por U(0,7; 1,3) y redondeado (semilla 0). δ es el menor valor de la rejilla 0,05 · 0,10 · 0,15 · 0,20 · 0,25 que reconoce a Huánuco en al menos el 95 % de las copias (cobertura: 0,05 → 56 %; 0,10 → 99,9 %). El percentil 95 de D en esas copias es 0,078: con una rejilla más fina δ sería 0,08, y lo reportaremos como sensibilidad.
+
+**Estadístico principal:** número de piezas del corpus (sin QU1001) con D ≤ 0,10.
+
+**Control principal (A):** M = 1.000 mezclas con semilla 0. En cada mezcla se permutan las colgantes dentro de cada ficha (cada cuerda se lleva su valor, su vacío y su color) y se aplica exactamente la misma función que al orden real. p (exceso) = (1 + mezclas con tantas piezas o más que el orden real) / (M + 1). También reportamos la p de la cola inferior y el IC 95 % de las mezclas.
+
+**Control positivo:** QU1001 bajo el mismo control: p = (1 + mezclas con D ≤ D real) / (M + 1).
+
+**Análisis secundarios** (exploratorios; no cambian la respuesta principal):
+- Control B: los colores quedan fijos y los valores (con sus vacíos) se mezclan sólo entre cuerdas del mismo color dentro de la ficha.
+- Curva de δ entre 0,05 y 0,25.
+- Fichas evaluables en el orden real y en las mezclas.
+- Perfiles alternativos, para ver si lo detectado es propio de Huánuco: invertido (120 · 40 · 180 · 240 · 440 · 360), plano (6 partes iguales) y creciente (1 · 2 · 3 · 4 · 5 · 6).
+- Poder por inyección: las cuerdas 7–21 de Huánuco, con ±20 % de ruido, insertadas en una posición al azar de 200 fichas reales elegidas al azar (semilla 0); fracción detectada con δ = 0,10 frente a la tasa sin inyección.
+- La regla de dos bloques de 2.000 (por ficha y con vacío = bloque incompleto) queda como comparación.
+
+**Transparencia:** antes de fijar este plan exploramos el corpus con un prototipo y varios δ (0,05 a 0,20). Por eso δ no se elige mirando el corpus: se calibró sólo con Huánuco y queda fijado aquí antes de correr la prueba final.
+
 ## Hallazgos (objetivo 2.000, método original)
 | # | Quipu | Procedencia | Bloque 1 | Bloque 2 | ¿±10%? | % vacíos | Puntaje | Valor p |
 |---|---|---|---|---|---|---|---|---|
