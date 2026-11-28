@@ -132,7 +132,7 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
                                  text=["" if np.isnan(v) else f"{v:.0f}" for v in qa.values],
                                  textfont=dict(size=10, color="#555"), hoverinfo="skip", showlegend=False))
     fig.update_layout(title=title, height=470, margin=dict(l=10, r=10, t=50, b=10),
-                      plot_bgcolor="#fbf6ec", paper_bgcolor="rgba(0,0,0,0)", font=FONT,
+                      plot_bgcolor="#faf5ea", paper_bgcolor="rgba(0,0,0,0)", font=FONT,
                       xaxis=dict(visible=False), yaxis=dict(visible=False, range=[-maxL - 1, 3.2]),
                       hoverlabel=dict(bgcolor="white"))
     return fig

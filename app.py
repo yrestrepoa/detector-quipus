@@ -75,24 +75,25 @@ top5 = corpus.head(5)
 
 # ---------------------------------------------------------------- encabezado
 theme.header(st)
-st.markdown(
-    "En **1549** los chupaychos de **Huánuco** declararon sus servicios al Inca. El modelo del hackatón "
-    "propone que ese registro se ordenó en **dos bloques de 2.000**. Esta app busca quipus del corpus con esa "
-    "estructura… **y luego comprueba si el parecido aparecería igual por puro azar.**")
-st.markdown('<div class="nota">Los <b>khipu</b> eran registros de cuerdas anudadas que se usaban en los Andes; '
-            'los <b>khipukamayuq</b> eran los especialistas que los anudaban y leían. Cada nudo guarda un número '
-            'en base diez; los colores ayudaban a distinguir categorías.</div>', unsafe_allow_html=True)
-st.write("")
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Quipus evaluados", len(corpus))
-c2.metric(f"Compatibles (±{tol_pct}%)", int(corpus.compatible.sum()))
-c3.metric("Mejor candidato", top5.iloc[0].quipu_id if len(top5) else "—")
-c4.metric("Modo", "completo" if mode == "completo" else "ventana libre")
+tab_r, tab_v, tab_d, tab_c, tab_t = st.tabs(["Inicio y ranking", "Visor de quipus", "Detector de casualidad", "Conclusiones", "Taller del quipucamayoc"])
 
-tab_r, tab_v, tab_d, tab_c, tab_t = st.tabs(["Ranking", "Visor de quipus", "Detector de casualidad", "Conclusiones", "Taller del quipucamayoc"])
 
 # ---------------------------------------------------------------- ranking
 with tab_r:
+    st.markdown(
+        "En **1549** los chupaychos de **Huánuco** declararon sus servicios al Inca. El modelo del hackatón "
+        "propone que ese registro se ordenó en **dos bloques de 2.000**. Esta app busca quipus del corpus con esa "
+        "estructura… **y luego comprueba si el parecido aparecería igual por puro azar.**")
+    st.markdown('<div class="nota">Los <b>khipu</b> eran registros de cuerdas anudadas que se usaban en los Andes; '
+                'los <b>khipukamayuq</b> eran los especialistas que los anudaban y leían. Cada nudo guarda un número '
+                'en base diez; los colores ayudaban a distinguir categorías.</div>', unsafe_allow_html=True)
+    st.write("")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Quipus evaluados", len(corpus))
+    c2.metric(f"Compatibles (±{tol_pct}%)", int(corpus.compatible.sum()))
+    c3.metric("Mejor candidato", top5.iloc[0].quipu_id if len(top5) else "—")
+    c4.metric("Modo", "completo" if mode == "completo" else "ventana libre")
+
     st.subheader("Ranking en vivo")
     st.markdown(f"**Puntaje = 1 − error / {fmt(2*target)} − 0,5 × % de vacíos**, donde error = "
                 f"|bloque 1 − {fmt(target)}| + |bloque 2 − {fmt(target)}|. Mueve los deslizadores de la izquierda "

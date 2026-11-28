@@ -11,8 +11,8 @@ import base64
 TERRACOTA = "#a1401f"
 OCRE = "#c48a2c"
 INDIGO = "#2e3f6e"
-ALPACA = "#f5ede0"
-ALPACA_OSCURA = "#e8dac4"
+ALPACA = "#fdfaf4"
+ALPACA_OSCURA = "#f3eadb"
 TIERRA = "#2b1d14"
 VERDE = "#4f6b4a"
 
@@ -79,7 +79,7 @@ h2, h3 {{ font-weight: 700 !important; }}
   background: linear-gradient({TERRACOTA} 0 25%, {OCRE} 25% 50%, {INDIGO} 50% 75%, {TIERRA} 75%);
   background-size: 8px 64px;
 }}
-.tocapu {{ height: 18px; margin: .4rem 0 1.2rem; background: url("{TOCAPU}") repeat-x;
+.tocapu {{ height: 18px; margin: .3rem 0 .6rem; background: url("{TOCAPU}") repeat-x;
           background-size: 144px 18px; border-radius: 2px; }}
 .kicker {{ font-family: 'Alegreya', serif; font-style: italic; color: {TERRACOTA};
           font-size: 1.15rem; letter-spacing: .04em; margin-bottom: -.6rem; }}
@@ -93,7 +93,10 @@ h2, h3 {{ font-weight: 700 !important; }}
 [data-testid="stMetricLabel"] p {{ color: #6b5644; text-transform: uppercase; font-size: .78rem; letter-spacing: .08em; }}
 [data-testid="stMetricValue"] {{ color: {TIERRA}; }}
 
-.stTabs [role="tablist"] {{ gap: .3rem; border-bottom: 2px solid {ALPACA_OSCURA}; }}
+.stTabs [role="tablist"] {{ gap: .3rem; border-bottom: 2px solid #e6d8c0;
+  position: sticky; top: 12px; z-index: 990; background: {ALPACA}; padding-top: .3rem; }}
+.block-container {{ padding-top: 2.2rem !important; }}
+h1 {{ margin-bottom: 0 !important; }}
 .stTabs [role="tab"] {{ padding: .4rem .9rem; border-radius: 4px 4px 0 0; }}
 .stTabs [role="tab"] p {{ font-size: 1.12rem !important; }}
 .stTabs [role="tab"][aria-selected="true"] {{ background: #fffaf2; }}
