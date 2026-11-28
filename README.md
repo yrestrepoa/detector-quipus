@@ -10,7 +10,10 @@
 ## La idea en 30 segundos
 En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo del hackatón propone que el registro se ordenó en **dos bloques de 2.000** (estatal 2.000 y local 1.880), y el tramo local se divide en **seis categorías** de servicios con colores alternos. Buscamos esa firma de seis categorías en el corpus Open Quipu y, sobre todo, **medimos si el parecido aparece más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha**. La regla original de dos bloques de 2.000 queda como comparación.
 
-**Respuesta corta:** con el umbral calibrado sólo con Huánuco, **ninguna pieza del corpus se parece a Huánuco más de lo que daría el azar** (0 en el orden real frente a 0,28 en las mezclas, p = 1,00). La prueba sí tiene poder: reconoce la ficha de Huánuco (p = 0,001) y la detecta en el 79,5 % de los casos al insertarla en fichas reales.
+**Respuesta corta:**
+1. **Las correspondencias con las cifras de Huánuco son coincidencia.** Con el umbral calibrado sólo con Huánuco hay 0 piezas en el orden real frente a 0,28 en las mezclas (p = 1,00). La comparación independiente del Khipu Field Guide llega a lo mismo. La prueba reconoce la ficha de Huánuco (p = 0,001) y descarta que el corpus tenga dos o más copias bien conservadas del tramo local de 1549. Frente a un registro aislado, dañado o con otras cifras su poder es bajo (ver «Alcance del resultado negativo»).
+2. **El corpus sí tiene regularidades verificables**, confirmadas en una mitad del corpus que no se usó para buscarlas: valores grandes primero, y el color y el grupo ligados a la magnitud. Son compatibles con el género del modelo, pero no exclusivas de Huánuco (ver «Otros patrones»).
+3. **El mejor candidato a una estructura de Huánuco es QU0225**, que reproduce el patrón de las cuerdas 7–12 en proporciones (análisis secundario; ver «Otros patrones»).
 
 ## Plan de análisis (fijado antes de correr la prueba sobre el corpus)
 **Pregunta (nivel 3):** ¿las correspondencias con el modelo de Huánuco aparecen más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha?
@@ -74,7 +77,27 @@ M = 1.000 mezclas, semilla 0. «Piezas» = piezas del corpus (sin QU1001) con D 
 | 5 | QU0418 · 1 | Huacho | 0,152 | 97–102 |
 | 6 | QU0435 · 1 | Pachacamac | 0,158 | 157–164 |
 
-El más cercano, QU0059, es una ventana de seis cuerdas sueltas con valores pequeños (9 · 9 · 8 · 7 · 2 · 3): se parece en proporciones, no en escala ni en contenido.
+El más cercano, QU0059, es una ventana de seis cuerdas sueltas que suma 38 (Huánuco: 1.380): se parece en proporciones, no en escala.
+
+### Alcance del resultado negativo
+Revisión posterior al resultado, con simulaciones y una reimplementación independiente de R6 que coincide ficha por ficha:
+- **No es un error de código ni una regla demasiado estricta.** Con 20 variantes de la regla (colores agrupados por familias, sin exigir alternancia, tolerando vacíos, ventanas de 5 o 7 tramos), las fichas evaluables suben de 61 a 390 y, con δ = 0,10, ninguna variante de seis categorías supera al azar (p ≥ 0,30).
+- **La prueba está bien calibrada y es conservadora.** En 300 pseudo-corpus sin patrón da p < 0,05 el 2,3 % de las veces. Por eso p = 1 es también el resultado más común cuando no hay nada (73 %), y lo que pesa es el poder.
+- **Poder:**
+
+  | Escenario | Probabilidad de un positivo |
+  |---|---|
+  | 2 o más copias casi literales del tramo 7–21, sin vacíos | 0,63–1,00 |
+  | Un solo registro | 0: se necesitan 2 piezas con D ≤ 0,10 para p < 0,05 |
+  | Con el patrón real de vacíos (34 % de las colgantes) | 0,04–0,06 con 2 registros |
+  | Mismo género con otra paleta u otro orden de categorías | ≈ 0–1 % por ficha |
+
+- **Era esperable:**
+  - El corpus es mayormente costero (37,5 % sin procedencia) y no tiene piezas de Huánuco ni de la sierra central.
+  - El Khipu Field Guide comparó las listas de los chupaychos de *Textos Andinos* (m_04 y m_05) con su corpus y no halló quipus similares.
+  - El modelo pide «estructuras comparables», no repetir cifras.
+  - El vector de seis cifras depende de la reconstrucción. Con la lectura de Murra (1983) sobre la minería, el perfil se mueve D = 0,085, del tamaño del umbral.
+  - Los colores de la ficha son ilustrativos: en las diapositivas 5–7 aparecen invertidos.
 
 ## Método R6: qué viene de la ficha y qué decidimos nosotros
 | Viene de la ficha QU1001 y de Alejo Rojas (diapositivas 5–7) | Decisión nuestra |
@@ -91,6 +114,55 @@ El más cercano, QU0059, es una ventana de seis cuerdas sueltas con valores pequ
 ## Casos no evaluados
 - **R6:** de las 587 fichas con colgantes (582 piezas), 154 tienen menos de 6 tramos de color, 156 tienen 6 o más pero ninguna ventana sin vacíos ni colores ausentes, 216 tienen ventanas completas que no alternan dos colores y **61 son evaluables**. Las otras 18 piezas del inventario no tienen colgantes. La respuesta vale para esas 61 fichas.
 - **Dos bloques, modo estricto:** de 600 piezas, **79 son evaluables** (76 de una sola ficha y 3 con varias fichas: QU0073, QU0075, QU0229); 441 no tienen ningún corte con los dos bloques completos, 62 no tienen ninguna ficha con 2 o más grupos y 18 no tienen colgantes. El detalle por pieza está en `resultados/dos_bloques_piezas.csv`.
+
+## Otros patrones (análisis exploratorios)
+Se plantearon después del resultado negativo de R6, así que son **exploratorios**. Para no ajustar las pruebas a los datos, cada plan quedó fijado en la bitácora del equipo antes de correrlo, con la hora; las comprobaciones posteriores van marcadas como *post hoc*. Código en `exploratorio/`. Las coincidencias con sus valores sólo se imprimen en pantalla; el repo guarda cifras agregadas.
+
+**1. Regularidades confirmadas en datos no usados para buscarlas** (`exploratorio/patrones.py`, plan de las 12:50). Las 582 piezas se dividieron al azar en dos mitades. Se buscaron 8 patrones en la primera (200 mezclas) y los que salieron se probaron una sola vez en la segunda (1.000 mezclas, Holm).
+
+| Patrón | Segunda mitad: real frente al azar | p (Holm) | ¿Lo cumple QU1001? |
+|---|---|---|---|
+| Valores grandes primero, aun quitando las cuerdas de suma (ρ posición-valor) | −0,096 frente a 0,000 | 0,006 | Va en esa dirección (−0,38), pero no es significativo con 26 cuerdas |
+| Cuerdas del mismo color tienen magnitudes parecidas | 0,221 frente a −0,001 | 0,006 | **No** (0,018; p 0,85) |
+| Cuerdas del mismo grupo tienen magnitudes parecidas | 0,273 frente a 0,001 | 0,006 | Sí (0,635; p 0,001) |
+| Valores redondos (múltiplos de 10) vecinos | 865 frente a 673 | 0,006 | No aplica (todos sus valores son redondos) |
+| Menos alternancia A-B-A-B de la que da el azar | 997 frente a 1.225 | 0,006 | 4 frente a 1,6 (p 0,12) |
+
+- **No se sostienen:**
+  - cuerdas de suma antes de lo que suman (p 0,22 en la segunda mitad);
+  - pares iguales al inicio y al final (p 0,47 en la primera);
+  - **dos mitades equilibradas** (p 0,26 en la primera), que es la hipótesis central del modelo.
+- **Matices:**
+  - Los redondos vecinos pueden derivar de que el grupo va ligado a la magnitud, porque los valores de 1 a 9 nunca son múltiplos de 10.
+  - La menor alternancia es consecuencia de las bandas de color.
+  - En el corpus el color va ligado a la magnitud; en la ficha de Huánuco no. Es un apoyo a que el color marcaba categorías, pero no a la forma en que la reconstrucción asigna los colores.
+
+**2. Secuencia de valores frente a la de Huánuco** (`exploratorio/secuencia.py`, plan de las 11:57; `exploratorio/secuencia_robustez.py`, *post hoc*). Se midió el ρ de Spearman entre las cuerdas 7–21 (o las 26) de Huánuco y cada ventana del corpus.
+- El corpus se parece más al orden real de Huánuco que a reordenamientos al azar de sus cifras (p = 0,003, Holm 0,006).
+- *Post hoc*, ese exceso se explica sobre todo por la tendencia «grandes primero»:
+  - con las 15 cuerdas, Huánuco ya no destaca al quitar la tendencia (p 0,08);
+  - con las 26 queda un residuo pequeño (p 0,021, sin corregir).
+- La asimetría «decreciente frente a creciente» sí es clara (p ≤ 0,002).
+- También se confirmaron más pares vecinos de valores iguales que al azar (2.700 frente a 1.757) y más cambios de color en los límites de grupo (21,6 % frente a 15,7 %); ambos p = 0,001.
+
+**3. Patrón «6G»: cuerdas 7–12 de Huánuco** (`exploratorio/patron_6g.py`, plan de las 13:18). Se buscó la estructura a · b · a · b · c · d, con las 4 primeras de un color y las 2 siguientes de otro; valen cualquier cantidad y cualquier par de colores. Las proporciones se comparan con 120 · 60 · 120 · 60 · 400 · 40, con δ6 = 0,15 calibrado sólo con Huánuco. Falta que Alejo Rojas confirme que «6G» se refiere a las cuerdas 7–12.
+
+| Versión | Orden real | Azar (control A) | p |
+|---|---|---|---|
+| Principal: tramos de color cerrados, como en Huánuco | 1 pieza | 0,12 | 0,119 |
+| Principal, con proporciones de Huánuco (D6 ≤ 0,15) | 0 | 0,002 | 1,00 |
+| Secundaria: los 4 + 2 pueden estar dentro de tramos más largos | 7 | 0,32 | 0,001 |
+| Secundaria, con proporciones de Huánuco | **3** | **0,011** (control B: 0,12) | **0,001** |
+
+- **Controles:** QU1001 cumple el patrón con D6 = 0 y ninguna de 1.000 mezclas lo reproduce. La prueba detecta el 100 % de los bloques insertados.
+- **Las 3 coincidencias:**
+  - **QU0225** (AS211, Museo Náprstek de Praga, sin procedencia): cuerdas 32–37, **D6 = 0,044**. Repite un par de valores en un color y luego, en otro color, una cuerda que concentra casi la mitad del total, como el 400 de Huánuco.
+  - **QU0158** (UR1146, Ethnologisches Museum de Berlín, Ica): cuerdas 39–44, D6 = 0,106.
+  - **QU0007** (AS007, NMAI, sin procedencia): cuerdas 105–110, D6 = 0,136.
+- **Lectura:**
+  - La versión principal no supera al azar.
+  - La secundaria sí, y QU0225 es el candidato más cercano a una estructura de Huánuco en todo el análisis.
+  - Parte de la señal (repetir a · b · a · b) se apoya en la regularidad general de valores repetidos. Son candidatos para que un arqueólogo los revise, no una confirmación.
 
 ## Comparación: regla de dos bloques de 2.000 (método original)
 Búsqueda por ficha y vacío = 0, como en el Colab; valor p por pieza con 1.000 mezclas.
@@ -152,6 +224,9 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 - Si las categorías se marcaban con tramos de color contiguos y alternos: un registro del mismo género con otra convención de color no se detectaría, y cuando las cuerdas vecinas comparten color la detección baja al 49 %.
 - Sólo 61 de 587 fichas son evaluables con R6; la respuesta vale para esa parte del corpus.
 - En el dibujo de la diapositiva 6 los colores AB y W de las cuerdas 7–21 aparecen invertidos respecto de la ficha; R6 sólo exige que alternen dos colores, así que no le afecta.
+- Si «6G» designa las cuerdas 7–12; falta que lo confirme Alejo Rojas.
+- Si los patrones exploratorios ya están descritos en la literatura. La relación entre color y magnitud recuerda la distinción de Hyland entre bandas y seriación; no la revisamos a fondo.
+- Las citas de Murra (1983) se tomaron de un escaneo pasado por OCR; hay que cotejarlas con el original.
 - Una coincidencia numérica no es una traducción ni prueba que el quipu registre servicios al Inca.
 
 ## Uso del corpus
@@ -170,6 +245,10 @@ python verificar.py               # comprobaciones del motor y de R6 (unos segun
 python quipu_core.py              # regenera resultados/*.csv: M = 1.000, semilla 0 (≈ 1,5 min)
 streamlit run app.py              # la app (lee resultados/*.csv; no recalcula las 1.000 mezclas)
 jupyter nbconvert --to notebook --execute --inplace notebook/analisis_quipu.ipynb   # compara con resultados/
+python exploratorio/secuencia.py          # otros patrones: secuencia, color/grupo y pares iguales (≈ 1 min)
+python exploratorio/secuencia_robustez.py # comprobaciones post hoc de la secuencia (≈ 1 min)
+python exploratorio/patrones.py           # descubrimiento y confirmación en dos mitades (≈ 4 min)
+python exploratorio/patron_6g.py          # patrón de las cuerdas 7–12 (≈ 3 min)
 ```
 Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256; si ya tienes la copia oficial, cópiala en `data/`.
 
@@ -180,7 +259,8 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 | `viz.py` | Dibujo del quipu (cuerda principal, colgantes con colores reales, subsidiarias, bloques) y gráficos |
 | `app.py` | App Streamlit: resultado de R6, Huánuco frente al candidato, método de dos bloques (ranking, visor, detector, conclusiones) y taller |
 | `verificar.py` | Comprobaciones con `assert`: caso sintético, ambos modos de vacíos, control positivo, R6, δ y `resultados/` |
-| `resultados/` | Cifras agregadas de la validación (las lee la app) |
+| `resultados/` | Cifras agregadas de la validación (las lee la app) y de los análisis exploratorios (`exploratorio_*.csv`) |
+| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia y patrón «6G» |
 | `taller.py` | Taller del quipucamayoc: convierte números en nudos, dibuja el quipu del usuario y genera retos de lectura |
 | `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |

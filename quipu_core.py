@@ -423,7 +423,7 @@ class Ficha:
     quipu_id: str
     record_index: int
     values: np.ndarray    # valor de cada colgante, en recorded_order (NaN = vacío)
-    colors: np.ndarray    # primer color de color_pattern (antes de «|»); None = ausente
+    colors: np.ndarray    # primer color de color_pattern (antes de «|»); None o NaN (pandas 3) = ausente
     codes: np.ndarray     # código entero del color; < 0 = ausente (distinto en cada cuerda)
     cord_ids: np.ndarray
     orders: np.ndarray    # recorded_order

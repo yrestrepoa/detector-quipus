@@ -160,7 +160,8 @@ with tab_res:
         evr = ctl[(ctl.prueba == "fichas evaluables") & (ctl.control == c)].iloc[0]
         st.markdown(f"""
 **Cómo leerlo.** Con el δ calibrado ninguna pieza queda a menos de {dec(qc.R6_DELTA)} del perfil de Huánuco, y las mezclas
-tampoco producen casi ninguna: no hay un quipu «tipo Huánuco» en el corpus. Con un umbral laxo (δ = 0,20) aparecen
+tampoco producen casi ninguna: el corpus no tiene copias bien conservadas del tramo local de Huánuco (frente a un
+registro aislado o dañado, o con otras cifras, la prueba tiene poco poder; ver README). Con un umbral laxo (δ = 0,20) aparecen
 {int(h20.real)} piezas frente a {dec(h20.media_azar)} al azar (p = {dec(h20.p_exceso, 3)}): el orden real **sí** tiene estructura
 (tramos de color alternos con subtotales parecidos). Pero esa estructura **no es propia de Huánuco**: el perfil plano
 (seis partes iguales) la capta mejor ({int(plano.real)} frente a {dec(plano.media_azar)}), y el invertido y el creciente también
