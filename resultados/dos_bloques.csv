@@ -1,0 +1,7 @@
+tolerancia,compatibles_reales,promedio_azar,ic95_inf,ic95_sup,p95_azar,valor_p,valor_p_inferior,piezas_evaluadas,vacios
+0.05,0,0.022,0,0,0,1,0.978022,79,estricto
+0.1,1,1.048,0,2,2,0.793207,0.76024,79,estricto
+0.2,2,2.319,1,3,3,0.891109,0.588412,79,estricto
+0.05,0,1.092,0,3,3,1,0.294705,520,cero
+0.1,3,5.523,3,8,8,0.991009,0.0739261,520,cero
+0.2,7,10.856,8,14,13,1,0.016983,520,cero

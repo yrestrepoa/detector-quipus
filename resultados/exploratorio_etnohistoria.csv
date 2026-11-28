@@ -1,0 +1,16 @@
+hipotesis,real,media_azar,ic95_inf,ic95_sup,prediccion,p,nota,holm,fuente,QU1001
+H1 grupos con todos sus valores múltiplos de 10,87.0,41.221,33.975,50.0,más,0.000999000999000999,primaria,0.005994005994005994,corpus,
+H1 grupos con todos sus valores múltiplos de 20,13.0,4.509,1.0,9.0,más,0.001998001998001998,secundaria,,corpus,
+H1 grupos con todos sus valores múltiplos de 40,4.0,0.357,0.0,2.0,más,0.000999000999000999,secundaria,,corpus,
+H3 grupos que suman un múltiplo de 100,47.0,23.406,15.0,32.0,más,0.000999000999000999,primaria,0.005994005994005994,corpus,
+"H3 ídem, con alguna parte no múltiplo de 100",40.0,20.562,13.0,29.0,más,0.000999000999000999,secundaria,,corpus,
+"H2 pares vecinos en razón 2, 3, 4, 5 o 10 (control L)",2822.0,2893.507,2830.975,2958.025,más,0.987012987012987,primaria,1.0,corpus,
+"H2 pares vecinos en razón 2, 3, 4, 5 o 10 (control A)",2822.0,2800.263,2721.0,2879.025,más,0.3126873126873127,secundaria,,corpus,
+H4a cambios recto↔verso (94 fichas),1167.0,2968.996,2899.975,3036.0,menos,0.000999000999000999,primaria,0.005994005994005994,corpus,
+H4b desequilibrio |ΣR − ΣV|/(ΣR + ΣV),0.487059953003254,0.4756928455243223,0.4413212342956287,0.5097102425495336,menos,0.7372627372627373,primaria,1.0,corpus,
+H4c cambios R↔V en límite de grupo (fracción),0.25621251071122536,0.14740605112396826,0.13855966534796443,0.15667178318103275,más,0.000999000999000999,secundaria,,corpus,
+H5 ρ posición-total de grupo (270 fichas),-0.1847927648337119,-0.00022594347789944836,-0.0559968781821428,0.05577256448460729,menos,0.000999000999000999,primaria,0.005994005994005994,corpus,
+H2 (control L),,3.287,,,,0.42857142857142855,,,QU1001,4.0
+H3,,0.597,,,,0.012987012987012988,,,QU1001,3.0
+H5,,0.010492643555513966,,,,0.01998001998001998,,,QU1001,-0.8183170883849716
+H1 (múltiplos de 10),,3.147,,,,1.0,,,QU1001,3.0

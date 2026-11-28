@@ -1,0 +1,4 @@
+hipotesis,real,media_azar,ic95_inf,ic95_sup,p
+H1 múltiplos de 10 (control por magnitud),87,60.933,53.0,69.0,0.000999000999000999
+H3 suma múltiplo de 100 (control por magnitud),47,32.683,23.975,43.0,0.005994005994005994
+H3 ídem con alguna parte no múltiplo de 100 (control por magnitud),40,28.379,20.0,38.0,0.00999000999000999
