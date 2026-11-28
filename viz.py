@@ -41,15 +41,20 @@ def _length(v):
 
 
 def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
-               model_sets=None, show_values=None) -> go.Figure:
+               model_sets=None, show_values=None, categories=None) -> go.Figure:
     """Dibuja la cuerda principal, las colgantes (colores Ascher reales, en
     franjas) y las subsidiarias. blocks = (i, j, k) en índices de grupo.
     model_sets = (lista_cord_ids_bloque1, lista_cord_ids_bloque2) para la ficha
-    de Huánuco, donde los bloques del modelo no son contiguos."""
+    de Huánuco, donde los bloques del modelo no son contiguos.
+    categories = [(a, b), ...] posiciones de las 6 categorías de una ventana R6:
+    se sombrean y las cuerdas fuera de la ventana se dibujan en gris."""
     info = cords.set_index("cord_id")
     kids = cords[cords.okr_level >= 2].sort_values("recorded_order").groupby("parent_cord_id")
     kids = {p: d for p, d in kids}
     n = len(qa.cord_ids)
+    inside = np.zeros(n, bool) if categories else np.ones(n, bool)
+    for a, b in categories or []:
+        inside[a:b] = True
     gidx = np.searchsorted(qa.group_starts, np.arange(n), side="right") - 1
     xs = np.arange(n) + gidx * 0.9  # un espacio entre grupos
     segs, sub_segs = {}, {}
@@ -60,7 +65,7 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
         v = qa.values[p_i]
         L = _length(v)
         lens.append(L)
-        _add_cord(segs, xs[p_i], 0, xs[p_i], -L, qc.color_tokens(r.color_pattern))
+        _add_cord(segs, xs[p_i], 0, xs[p_i], -L, qc.color_tokens(r.color_pattern) if inside[p_i] else [])
         nsub = 0
 
         def branch(parent, x0, y0, depth):
@@ -72,7 +77,7 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
                 if ya < y0 - (L if depth == 1 else 3):
                     break
                 x1, y1 = x0 + 0.42 / depth, ya - 2.6 / depth
-                _add_cord(sub_segs, x0, ya, x1, y1, qc.color_tokens(s.color_pattern), nseg=3)
+                _add_cord(sub_segs, x0, ya, x1, y1, qc.color_tokens(s.color_pattern) if inside[p_i] else [], nseg=3)
                 nsub += 1
                 hx.append(x1); hy.append(y1)
                 sv = "sin dato" if np.isnan(s.total_value) else f"{s.total_value:,.0f}".replace(",", ".")
@@ -90,11 +95,11 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
     maxL = max(lens) + 3.5
     fig = go.Figure()
     # bloques
-    def rect(x0, x1, fill, line, label):
+    def rect(x0, x1, fill, line, label, y=2.4, size=14):
         fig.add_shape(type="rect", x0=x0 - 0.45, x1=x1 + 0.45, y0=-maxL, y1=1.6,
                       fillcolor=fill, line=dict(color=line, width=1.5, dash="dot"), layer="below")
-        fig.add_annotation(x=(x0 + x1) / 2, y=2.4, text=label, showarrow=False,
-                           font=dict(color=line, size=14))
+        fig.add_annotation(x=(x0 + x1) / 2, y=y, text=label, showarrow=False,
+                           font=dict(color=line, size=size))
     if blocks is not None and not np.isnan(blocks[0]):
         i, j, k = (int(b) for b in blocks)
         end = lambda g: (qa.group_starts[g] if g < qa.n_groups else n)
@@ -112,6 +117,15 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
                     runs.append((start, a)); start = b
             for m, (a, b) in enumerate(runs):
                 rect(xs[a], xs[b], fill, line, f"<b>{name}</b> = {tot:,.0f}".replace(",", ".") if m == 0 else "+")
+    for m, (a, b) in enumerate(categories or []):
+        fill, line = (B1, B1_LINE) if m % 2 == 0 else (B2, B2_LINE)
+        rect(xs[a], xs[b - 1], fill, line, f"<b>{m + 1}</b> {np.nansum(qa.values[a:b]):,.0f}".replace(",", "."),
+             y=2.5 if m % 2 == 0 else 2.0, size=12)
+    if categories:
+        for name, color, symbol in (("coincide", B2_LINE, "square"), ("fuera de la ventana", "rgb(170,170,170)", "line-ns-open"),
+                                    ("sin dato (∅)", REAL, "circle-open")):
+            fig.add_trace(go.Scatter(x=[None], y=[None], mode="markers", name=name,
+                                     marker=dict(symbol=symbol, size=11, color=color, line=dict(color=color, width=2))))
     fig.add_trace(go.Scatter(x=[xs[0] - 1.5, xs[-1] + 1.5], y=[0, 0], mode="lines",
                              line=dict(color=MAIN, width=9), hoverinfo="skip", showlegend=False))
     w = 4 if n < 120 else 2.5
@@ -134,7 +148,11 @@ def draw_quipu(qa: qc.QuipuArrays, cords: pd.DataFrame, blocks=None, title="",
     fig.update_layout(title=title, height=470, margin=dict(l=10, r=10, t=50, b=10),
                       plot_bgcolor="#faf5ea", paper_bgcolor="rgba(0,0,0,0)", font=FONT,
                       xaxis=dict(visible=False), yaxis=dict(visible=False, range=[-maxL - 1, 3.2]),
-                      hoverlabel=dict(bgcolor="white"))
+                      hoverlabel=dict(bgcolor="white"), showlegend=bool(categories),
+                      legend=dict(orientation="h", x=0, y=0, yanchor="top"))
+    if categories:
+        lo, hi = max(0, categories[0][0] - 8), min(n - 1, categories[-1][1] + 7)
+        fig.update_xaxes(range=[xs[lo] - 1.5, xs[hi] + 1.5])
     return fig
 
 
@@ -151,14 +169,15 @@ def perm_histogram(perm: np.ndarray, real: float, p: float, title="") -> go.Figu
     return fig
 
 
-def global_hist(null_col: np.ndarray, real: int, tol: float, p: float) -> go.Figure:
+def global_hist(null_col: np.ndarray, real: int, tol: float, p: float, title=None,
+                xlabel="Quipus compatibles") -> go.Figure:
     lo, hi = int(null_col.min()), int(max(null_col.max(), real))
     fig = go.Figure(go.Histogram(x=null_col, xbins=dict(start=lo - 0.5, end=hi + 0.5, size=1),
                                  marker_color=BAR))
     fig.add_vline(x=real, line=dict(color=REAL, width=3),
                   annotation=dict(text=f"<b>Real: {real}</b>", font=dict(color=REAL)))
-    fig.update_layout(title=f"±{tol:.0%} · valor p = {p:.2f}", height=280, margin=dict(l=10, r=10, t=45, b=10),
-                      xaxis_title="Quipus compatibles", yaxis_title="Mezclas", plot_bgcolor="#fffaf2", paper_bgcolor="rgba(0,0,0,0)", font=FONT, showlegend=False)
+    fig.update_layout(title=title or f"±{tol:.0%} · valor p = {p:.2f}", height=280, margin=dict(l=10, r=10, t=45, b=10),
+                      xaxis_title=xlabel, yaxis_title="Mezclas", plot_bgcolor="#fffaf2", paper_bgcolor="rgba(0,0,0,0)", font=FONT, showlegend=False)
     return fig
 
 
@@ -168,4 +187,21 @@ def target_curve_fig(df: pd.DataFrame, target: float) -> go.Figure:
                   annotation=dict(text=f"objetivo {target:,.0f}".replace(",", "."), font=dict(color=REAL)))
     fig.update_layout(height=320, margin=dict(l=10, r=10, t=30, b=10), plot_bgcolor="#fffaf2", paper_bgcolor="rgba(0,0,0,0)", font=FONT,
                       xaxis_title="Objetivo por bloque", yaxis_title="Quipus compatibles")
+    return fig
+
+
+def delta_curve_fig(df: pd.DataFrame, delta: float) -> go.Figure:
+    """Piezas con D ≤ δ en el orden real frente a las mezclas (media e IC 95 %)."""
+    x = list(df.delta)
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=x + x[::-1], y=list(df.ic95_sup) + list(df.ic95_inf)[::-1], fill="toself",
+                             fillcolor="rgba(183,164,138,0.35)", line=dict(width=0), hoverinfo="skip",
+                             name="Mezclas (IC 95 %)"))
+    fig.add_trace(go.Scatter(x=x, y=df.media_azar, mode="lines", line=dict(color=BAR, width=2), name="Mezclas (media)"))
+    fig.add_trace(go.Scatter(x=x, y=df.real, mode="lines+markers", line=dict(color=REAL, width=2.5), name="Orden real"))
+    fig.add_vline(x=delta, line=dict(color=B1_LINE, dash="dash"),
+                  annotation=dict(text=f"δ calibrado = {delta:.2f}".replace(".", ","), font=dict(color=B1_LINE)))
+    fig.update_layout(height=320, margin=dict(l=10, r=10, t=40, b=10), plot_bgcolor="#fffaf2",
+                      paper_bgcolor="rgba(0,0,0,0)", font=FONT, xaxis_title="δ (distancia máxima al perfil)",
+                      yaxis_title="Piezas con D ≤ δ", legend=dict(orientation="h", y=1.15))
     return fig

@@ -492,6 +492,19 @@ def r6_window(f: Ficha, w: int, starts: np.ndarray) -> tuple[int, int]:
     return int(starts[w]), int(starts[w + 6]) if w + 6 < len(starts) else len(f.values)
 
 
+def r6_view(f: Ficha, perfil="Huánuco"):
+    """Para dibujar una ficha: QuipuArrays con un grupo por tramo de color, las
+    posiciones [a, b) de los 6 tramos de su mejor ventana (None si no tiene
+    ventana evaluable) y su D."""
+    est, D, w, starts = r6_eval(f.values, f.codes, _profiles(R6_PERFILES[perfil]))
+    qa = QuipuArrays(f.quipu_id, f.values, np.full(len(f.values), f.record_index), starts, f.codes[starts], f.cord_ids)
+    if est < 3:
+        return qa, None, np.inf
+    w = int(w[0])
+    ends = [int(s) for s in starts[w + 1:w + 6]] + [r6_window(f, w, starts)[1]]
+    return qa, [(int(a), b) for a, b in zip(starts[w:w + 6], ends)], float(D[0])
+
+
 def r6_table(fichas: dict[tuple[str, int], Ficha], perfil="Huánuco") -> pd.DataFrame:
     """Una fila por ficha: estado, D mínima y su ventana (en recorded_order)."""
     H = _profiles(R6_PERFILES[perfil])

@@ -26,49 +26,64 @@ def get_arrays(subs: bool):
 
 
 @st.cache_data
-def get_ranking(target, tol, mode, subs):
-    return qc.ranking(get_arrays(subs), target, tol, mode)
+def get_ranking(target, tol, mode, subs, vacios):
+    return qc.ranking(get_arrays(subs), target, tol, mode, vacios)
 
 
 @st.cache_data(show_spinner="Mezclando cuerdas 1.000 veces…")
-def get_perm(q, ficha, target, mode, subs, n_perm=1000):
-    real, perm, p = qc.permutation_test(get_arrays(subs)[(q, ficha)], target, mode, n_perm)
+def get_perm(q, ficha, target, mode, subs, vacios, n_perm=1000):
+    real, perm, p = qc.permutation_test(get_arrays(subs)[(q, ficha)], target, mode, n_perm, vacios=vacios)
     return real, perm, p
 
 
 @st.cache_data(show_spinner="Prueba global: mezclando el corpus completo…")
-def get_global(target, mode, subs, n_perm):
-    return qc.global_test(get_arrays(subs), target, (0.05, 0.10, 0.20), mode, n_perm)
+def get_global(target, mode, subs, vacios, n_perm):
+    return qc.global_test(get_arrays(subs), target, (0.05, 0.10, 0.20), mode, n_perm, vacios=vacios)
 
 
 @st.cache_data(show_spinner="Probando otros objetivos…")
-def get_curve(tol, mode, subs):
-    return qc.target_curve(get_arrays(subs), np.arange(500, 8001, 50), tol, mode)
+def get_curve(tol, mode, subs, vacios):
+    return qc.target_curve(get_arrays(subs), np.arange(500, 8001, 50), tol, mode, vacios=vacios)
+
+
+@st.cache_data
+def get_resultados():
+    return {f.stem: pd.read_csv(f) for f in qc.RESULTADOS.glob("*.csv")}
+
+
+@st.cache_resource
+def get_fichas():
+    return qc.build_fichas(get_data()[0])
 
 
 cords, quipus = get_data()
 meta = quipus.set_index("quipu_id")
 fmt = lambda x: "—" if pd.isna(x) else f"{x:,.0f}".replace(",", ".")
+dec = lambda x, n=2: f"{x:.{n}f}".replace(".", ",")
 
 # ---------------------------------------------------------------- barra lateral
 st.sidebar.title("Ajustes")
-target = st.sidebar.slider("Objetivo por bloque", 500, 8000, 2000, 50,
-                           help="El modelo de Huánuco (1549) espera dos bloques de 2.000.")
-tol_pct = st.sidebar.slider("Tolerancia (± %)", 1, 30, 10, 1,
-                            help="Un quipu es 'compatible' si CADA bloque está dentro de este margen.")
+with st.sidebar.expander("Regla de dos bloques (pestaña Método)", expanded=False):
+    target = st.slider("Objetivo por bloque", 500, 8000, 2000, 50,
+                       help="El modelo de Huánuco (1549) espera dos bloques de 2.000.")
+    tol_pct = st.slider("Tolerancia (± %)", 1, 30, 10, 1,
+                        help="Un quipu es 'compatible' si CADA bloque está dentro de este margen.")
+    mode_label = st.radio("Cómo buscar los bloques", ["Quipu completo (método original)", "Ventana libre (mejora)"],
+                          help="Completo: un corte divide todas las colgantes de la ficha en dos. "
+                               "Ventana: dos bloques seguidos en cualquier parte de la ficha.")
+    vac_label = st.radio("Valores vacíos", ["Bloque incompleto (bases)", "Vacío = 0 (sensibilidad)"],
+                         help="Según las bases, un vacío deja el bloque incompleto: no es cero.")
+    subs = st.toggle("Sumar subsidiarias a su colgante", False,
+                     help="En la ficha de Huánuco las subsidiarias 3.1 y 4.1 NO entran en las sumas, "
+                          "por eso viene apagado.")
 tol = tol_pct / 100
-mode_label = st.sidebar.radio("Cómo buscar los bloques", ["Quipu completo (método original)", "Ventana libre (mejora)"],
-                              help="Completo: un corte divide todas las colgantes en dos. "
-                                   "Ventana: dos bloques seguidos en cualquier parte del quipu.")
 mode = "completo" if mode_label.startswith("Quipu") else "ventana"
-subs = st.sidebar.toggle("Sumar subsidiarias a su colgante", False,
-                         help="En la ficha de Huánuco las subsidiarias 3.1 y 4.1 NO entran en las sumas, "
-                              "por eso viene apagado.")
+vacios = "estricto" if vac_label.startswith("Bloque") else "cero"
 st.sidebar.caption("Vacío = sin dato, nunca cero. Datos: Open Quipu (Medium) · "
                    "commit " + qc.COMMIT[:7])
 
 arrays = get_arrays(subs)
-rank = get_ranking(target, tol, mode, subs)
+rank = get_ranking(target, tol, mode, subs, vacios)
 corpus = rank[rank.quipu_id != "QU1001"].reset_index(drop=True)
 corpus.index += 1
 top5 = corpus.head(5)
@@ -76,7 +91,121 @@ fq = dict(zip(rank.quipu_id, rank.ficha))
 
 # ---------------------------------------------------------------- encabezado
 theme.header(st)
-tab_r, tab_v, tab_d, tab_c, tab_t = st.tabs(["Inicio y ranking", "Visor de quipus", "Detector de casualidad", "Conclusiones", "Taller del quipucamayoc"])
+tab_res, tab_hc, tab_m, tab_t = st.tabs(["Resultado", "Huánuco y candidato", "Método", "Taller del quipucamayoc"])
+tab_r, tab_v, tab_d, tab_c = tab_m.tabs(["Ranking de dos bloques", "Visor de quipus", "Detector de casualidad",
+                                         "Conclusiones de dos bloques"])
+R = get_resultados()
+res6, ctl, fich6 = R["r6_resumen"], R["controles"], R["r6_fichas"]
+fich_c = fich6[fich6.quipu_id != "QU1001"]
+pick = lambda c, perfil="Huánuco", d=qc.R6_DELTA: res6[(res6.control == c) & (res6.perfil == perfil)
+                                                       & np.isclose(res6.delta, d)].iloc[0]
+main = pick("A")
+pos = ctl[ctl.prueba == "control positivo QU1001 (D)"].set_index("control").p_inferior
+iny = ctl[ctl.prueba.str.startswith("poder")].iloc[0]
+iny_sola = (R["r6_inyeccion"].query("~se_une_a_vecinas").D_con <= qc.R6_DELTA).mean()
+p2 = ctl[ctl.prueba == "control positivo QU1001 (error)"].p_inferior.iloc[0]
+CONTROLES = {"Control A": "Se mezclan las colgantes dentro de cada ficha; cada cuerda se lleva su valor, su vacío y su color.",
+             "Control B": "Los colores quedan fijos; los valores (con sus vacíos) se mezclan sólo entre cuerdas del "
+                          "mismo color dentro de la ficha.",
+             "Regla de dos bloques": "Comparación: la regla original (dos bloques seguidos de 2.000 ±10 % por ficha, "
+                                     "vacío = bloque incompleto) frente a 1.000 mezclas dentro de cada ficha."}
+
+# ---------------------------------------------------------------- resultado
+with tab_res:
+    st.markdown(f"### Con el umbral calibrado (δ = {dec(qc.R6_DELTA)}), {int(main.real)} piezas del corpus se parecen a "
+                f"Huánuco en el orden registrado, frente a {dec(main.media_azar)} al mezclar sus cuerdas (p = "
+                f"{dec(main.p_exceso, 3)}): " + ("el orden real supera al azar." if main.p_exceso < 0.05 else
+                                                 "**el parecido con Huánuco no supera al azar.**"))
+    st.markdown(f"**Regla de seis categorías (R6):** buscamos en cada ficha 6 tramos de color seguidos que alternen dos "
+                f"colores (A-B-A-B-A-B), sin vacíos, y medimos su distancia D a las proporciones de las cuerdas 7–21 de "
+                f"Huánuco (360 · 440 · 240 · 180 · 40 · 120). Una pieza se parece si D ≤ {dec(qc.R6_DELTA)}; ese umbral se "
+                "calibró sólo con la ficha de Huánuco, antes de mirar el corpus.")
+    ctrl = st.segmented_control("Prueba", list(CONTROLES), default="Control A") or "Control A"
+    st.caption(CONTROLES[ctrl])
+    if ctrl == "Regla de dos bloques":
+        d2, n2 = R["dos_bloques"], R["dos_bloques_nulos"]
+        row = d2[(d2.vacios == "estricto") & np.isclose(d2.tolerancia, 0.10)].iloc[0]
+        null = n2[n2.vacios == "estricto"]["0.10"].values
+        real, media, lo, hi, p = int(row.compatibles_reales), row.promedio_azar, row.ic95_inf, row.ic95_sup, row.valor_p
+        unidad, ev, sin = "Piezas evaluadas / sin evaluar", int(row.piezas_evaluadas), len(R["dos_bloques_piezas"]) - int(row.piezas_evaluadas)
+        xlabel, ttl = "Piezas compatibles (±10 %)", f"Dos bloques de 2.000 ±10 % · p = {dec(p, 3)}"
+    else:
+        c = ctrl[-1]
+        row = pick(c)
+        null = R["r6_nulos"].query("control == @c")[f"{qc.R6_DELTA:.2f}"].values
+        real, media, lo, hi, p = int(row.real), row.media_azar, row.ic95_inf, row.ic95_sup, row.p_exceso
+        unidad, ev = "Fichas evaluadas / sin evaluar", int((fich_c.estado == "evaluable").sum())
+        sin = len(fich_c) - ev
+        xlabel, ttl = f"Piezas con D ≤ {dec(qc.R6_DELTA)}", f"Control {c} · piezas con D ≤ {dec(qc.R6_DELTA)} · p = {dec(p, 3)}"
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Piezas en el orden real", real)
+    m2.metric("Media de las mezclas (IC 95 %)", f"{dec(media)} ({lo:.0f}–{hi:.0f})")
+    m3.metric("Valor p", dec(p, 3), help="(1 + mezclas con tantas piezas o más que el orden real) / (1 + 1.000)")
+    m4.metric(unidad, f"{ev} / {sin}")
+    st.plotly_chart(viz.global_hist(null, real, 0.10, p, title=ttl, xlabel=xlabel), width="stretch")
+    st.markdown(f"**Control positivo:** la ficha de Huánuco da D = 0 y p = {dec(pos['A'], 3)} (control A) y "
+                f"{dec(pos['B'], 3)} (control B): R6 sí la reconoce, mientras que la regla de dos bloques no (p = {dec(p2, 3)}). "
+                f"**Poder:** al insertar las cuerdas 7–21 de Huánuco con ±20 % de ruido en 200 fichas reales, R6 la detecta en el "
+                f"{dec(100 * iny.real, 1)} % de los casos ({100 * iny_sola:.0f} % si el bloque no se une por color con sus "
+                f"vecinas), frente a {100 * iny.media_azar:.0f} % sin inyección.")
+    with st.expander("Análisis secundarios: umbral δ, especificidad y fichas evaluables"):
+        c = "B" if ctrl == "Control B" else "A"
+        st.plotly_chart(viz.delta_curve_fig(res6[(res6.control == c) & (res6.perfil == "Huánuco")], qc.R6_DELTA),
+                        width="stretch")
+        spec = pd.DataFrame([dict(perfil=pf, proporciones=" · ".join(str(x) for x in qc.R6_PERFILES[pf]), δ=d,
+                                  orden_real=int(r.real), media_mezclas=round(r.media_azar, 2), valor_p=round(r.p_exceso, 3))
+                             for pf in qc.R6_PERFILES for d in (qc.R6_DELTA, 0.20) for r in [pick(c, pf, d)]])
+        st.dataframe(spec, hide_index=True, width="stretch")
+        h20, plano = pick(c, d=0.20), pick(c, "plano", 0.20)
+        evr = ctl[(ctl.prueba == "fichas evaluables") & (ctl.control == c)].iloc[0]
+        st.markdown(f"""
+**Cómo leerlo.** Con el δ calibrado ninguna pieza queda a menos de {dec(qc.R6_DELTA)} del perfil de Huánuco, y las mezclas
+tampoco producen casi ninguna: no hay un quipu «tipo Huánuco» en el corpus. Con un umbral laxo (δ = 0,20) aparecen
+{int(h20.real)} piezas frente a {dec(h20.media_azar)} al azar (p = {dec(h20.p_exceso, 3)}): el orden real **sí** tiene estructura
+(tramos de color alternos con subtotales parecidos). Pero esa estructura **no es propia de Huánuco**: el perfil plano
+(seis partes iguales) la capta mejor ({int(plano.real)} frente a {dec(plano.media_azar)}), y el invertido y el creciente también
+superan al azar. Es una regularidad del corpus, no una firma de Huánuco.
+
+**Fichas evaluables** (con al menos una ventana completa y alternante): {int(evr.real)} en el orden real frente a
+{dec(evr.media_azar, 1)} en las mezclas del control {c} (IC 95 %: {evr.ic95_inf:.0f}–{evr.ic95_sup:.0f}).
+""")
+        st.dataframe(fich_c.estado.value_counts().reindex(qc.R6_ESTADOS).rename("fichas").rename_axis("estado en el orden real"),
+                     width="stretch")
+
+# ---------------------------------------------------------------- Huánuco y candidato
+with tab_hc:
+    st.markdown("A la izquierda, la ficha de Huánuco (QU1001) con sus **6 categorías** (cuerdas 7–21). A la derecha, un "
+                "candidato del corpus con su **ventana más parecida**, sombreada igual. Las cuerdas fuera de la ventana "
+                "van en gris y los vacíos se marcan con ∅.")
+    top = fich_c[np.isfinite(fich_c.D)].sort_values("D").head(6)
+    dD = dict(zip(zip(top.quipu_id, top.ficha), top.D))
+    prov = lambda q: meta.provenance.get(q) if pd.notna(meta.provenance.get(q)) else "s/procedencia"
+    k = st.selectbox("Candidato (las 6 fichas con menor D)", list(dD),
+                     format_func=lambda k: f"{k[0]} · ficha {k[1]} · {meta.alias.get(k[0], '')} · {prov(k[0])} · D = {dec(dD[k], 3)}")
+    fichas = get_fichas()
+    fc = fichas[k]
+    qa_h, cat_h, _ = qc.r6_view(fichas[("QU1001", 1)])
+    qa_c, cat_c, D_c = qc.r6_view(fc)
+    izq, der = st.columns(2)
+    izq.plotly_chart(viz.draw_quipu(qa_h, cords, title="QU1001 · Huánuco: 6 categorías", categories=cat_h), width="stretch")
+    der.plotly_chart(viz.draw_quipu(qa_c, cords, title=f"{k[0]} · ficha {k[1]}: ventana más parecida", categories=cat_c),
+                     width="stretch")
+    tot_c = sum(np.nansum(fc.values[a:b]) for a, b in cat_c)
+    tot_h = sum(c[3] for c in qc.R6_CATEGORIAS)
+    tabla = pd.DataFrame([{"categoría": nom, "Huánuco: cuerdas": f"{a}–{b}" if a != b else str(a), "Huánuco: color": col,
+                           "Huánuco: subtotal": h, "Huánuco: %": round(100 * h / tot_h, 1),
+                           "candidato: cuerdas": f"{fc.orders[x]:.0f}–{fc.orders[y - 1]:.0f}" if y - x > 1 else f"{fc.orders[x]:.0f}",
+                           "candidato: color": fc.colors[x], "candidato: subtotal": np.nansum(fc.values[x:y]),
+                           "candidato: %": round(100 * np.nansum(fc.values[x:y]) / tot_c, 1),
+                           "|diferencia| (puntos)": round(abs(100 * np.nansum(fc.values[x:y]) / tot_c - 100 * h / tot_h), 1)}
+                          for (nom, a, b, h, col), (x, y) in zip(qc.R6_CATEGORIAS, cat_c)])
+    st.dataframe(tabla, hide_index=True, width="stretch",
+                 column_config={"candidato: subtotal": st.column_config.NumberColumn(format="%.0f")})
+    st.markdown(f"**D = ½ · Σ |% candidato − % Huánuco| = {dec(D_c, 3)}** (umbral calibrado δ = {dec(qc.R6_DELTA)}). "
+                + ("Este candidato **no** llega al umbral: es el más parecido del corpus, pero no lo bastante."
+                   if D_c > qc.R6_DELTA else "Este candidato está dentro del umbral."))
+    st.caption("La regla sólo exige que alternen dos colores, no que sean los mismos de Huánuco (AB y W). "
+               "Se muestran fichas (quipu_id, record_index); una pieza con varias fichas aparece por cada una.")
 
 
 # ---------------------------------------------------------------- ranking
@@ -158,7 +287,7 @@ with tab_v:
     a.metric("Colgantes", len(qa.values))
     b.metric("Grupos", qa.n_groups)
     c.metric("Vacíos (sin dato)", int(np.isnan(qa.values).sum()))
-    d.metric("Subsidiarias", int((cords.quipu_id == q).sum() - len(qa.values)))
+    d.metric("Subsidiarias", int(((cords.quipu_id == q) & (cords.record_index == fq[q])).sum() - len(qa.values)))
     st.caption("Cada línea vertical es una cuerda colgante con sus colores reales (códigos Ascher). Las ramitas "
                "diagonales son subsidiarias. ∅ marca una cuerda sin valor (no es cero). Pasa el cursor para ver detalles.")
     if q == "QU1001" and model:
@@ -176,23 +305,28 @@ with tab_d:
                 "**Valor p** = proporción de mezclas que salen igual o mejor que el orden real. "
                 "Si p es grande, el orden real no tiene nada especial.")
     qd = st.selectbox("Quipu a probar", ["QU1001"] + list(corpus.quipu_id), index=1, format_func=lab, key="qd")
-    real, perm, p = get_perm(qd, fq[qd], target, mode, subs)
-    st.plotly_chart(viz.perm_histogram(perm, real, p, f"{qd}: valor p = {p:.3f}"), width="stretch")
+    real, perm, p = get_perm(qd, fq[qd], target, mode, subs, vacios)
     total = np.nansum(arrays[(qd, fq[qd])].values)
     floor = abs(total - 2 * target)
-    if mode == "completo":
+    if not np.isfinite(real):
+        st.info(f"Con «vacío = bloque incompleto», ningún corte de {qd} deja los dos bloques completos: "
+                "no se puede evaluar. Cambia «Valores vacíos» en los ajustes para verlo con vacío = 0.")
+    elif mode == "completo":
+        st.plotly_chart(viz.perm_histogram(perm, real, p, f"{qd}: valor p = {p:.3f}"), width="stretch")
         st.info(f"**Por qué pasa esto:** {qd} suma {fmt(total)} en total. Con un solo corte, el error nunca puede bajar de "
                 f"|total − {fmt(2*target)}| = **{fmt(floor)}**, y mezclar no cambia el total. "
                 f"El {np.mean(perm <= floor + 1e-9):.0%} de las mezclas llega exactamente a ese piso.")
-    if p < 0.05:
-        st.success(f"p = {p:.3f}: el orden real de {qd} es mejor que el 95% de las mezclas. Señal de estructura.")
     else:
+        st.plotly_chart(viz.perm_histogram(perm[np.isfinite(perm)], real, p, f"{qd}: valor p = {p:.3f}"), width="stretch")
+    if np.isfinite(real) and p < 0.05:
+        st.success(f"p = {p:.3f}: el orden real de {qd} es mejor que el 95% de las mezclas. Señal de estructura.")
+    elif np.isfinite(real):
         st.warning(f"p = {p:.3f}: el {p:.0%} de las mezclas iguala o supera al orden real. "
                    "**El parecido se explica por el azar** (sobre todo por el total del quipu, que la mezcla no cambia).")
 
     st.subheader("2 · Prueba global: ¿hay más quipus compatibles de los que daría el azar?")
     n_perm = st.select_slider("Mezclas del corpus completo", [50, 100, 200, 500], 200)
-    g, null, _ = get_global(target, mode, subs, n_perm)
+    g, null, _ = get_global(target, mode, subs, vacios, n_perm)
     cols = st.columns(3)
     for i, col in enumerate(cols):
         col.plotly_chart(viz.global_hist(null[:, i], int(g.compatibles_reales[i]), g.tolerancia[i], g.valor_p[i]),
@@ -206,20 +340,20 @@ with tab_d:
     st.subheader("3 · ¿El número 2.000 es especial?")
     st.markdown("Si el modelo fuera la clave del corpus, esperaríamos un pico de quipus compatibles justo en 2.000. "
                 "Esta curva repite la búsqueda con otros objetivos.")
-    st.plotly_chart(viz.target_curve_fig(get_curve(tol, mode, subs), target), width="stretch")
+    st.plotly_chart(viz.target_curve_fig(get_curve(tol, mode, subs, vacios), target), width="stretch")
 
 # ---------------------------------------------------------------- conclusiones
 with tab_c:
     st.subheader(f"Top 5 con los ajustes actuales (objetivo {fmt(target)}, ±{tol_pct}%, modo {mode})")
     rows = []
     for _, r in top5.iterrows():
-        _, _, pv = get_perm(r.quipu_id, r.ficha, target, mode, subs)
+        _, _, pv = get_perm(r.quipu_id, r.ficha, target, mode, subs, vacios)
         rows.append(dict(quipu=r.quipu_id, alias=meta.alias.get(r.quipu_id), procedencia=meta.provenance.get(r.quipu_id) if pd.notna(meta.provenance.get(r.quipu_id)) else "sin dato",
                          bloque_1=fmt(r.bloque_1), bloque_2=fmt(r.bloque_2), compatible="sí" if r.compatible else "no",
                          vacios=f"{r.pct_vacios:.0%}", puntaje=round(r.puntaje, 3), valor_p=round(pv, 3)))
     st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-    _, _, p_ref = get_perm("QU1001", 1, target, mode, subs)
-    g, _, _ = get_global(target, mode, subs, 200)
+    _, _, p_ref = get_perm("QU1001", 1, target, mode, subs, vacios)
+    g, _, _ = get_global(target, mode, subs, vacios, 200)
     n_sig = sum(r["valor_p"] < 0.05 for r in rows)
     mc = ("; ojo: al probar 5 candidatos, el umbral corregido (Bonferroni) es 0,01, y "
           + ("ninguno lo cumple" if not any(r["valor_p"] < 0.01 for r in rows) else "alguno lo cumple: revisarlo")
@@ -243,7 +377,7 @@ with tab_c:
 4. **Control positivo:** la propia ficha de Huánuco (QU1001) pasada por el mismo detector obtiene p = {p_ref:.2f}.
    Es decir, **la regla "dos bloques de 2.000" por sí sola no puede distinguir ni siquiera al modelo verdadero del azar**:
    le falta poder estadístico. Para reconocer el género de Huánuco habría que usar sus subdivisiones (800 + 700 + 500)
-   y sus series de color, no sólo los dos totales.
+   y sus series de color, no sólo los dos totales: eso hace la regla de seis categorías de la pestaña «Resultado».
 5. Procedencia del top 5: {procs}. {hu}
 
 ### Qué no pudimos comprobar
