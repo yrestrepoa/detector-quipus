@@ -12,7 +12,13 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
 
 **Respuesta corta:**
 1. **Las correspondencias con las cifras de Huánuco son coincidencia.** Con el umbral calibrado sólo con Huánuco hay 0 piezas en el orden real frente a 0,28 en las mezclas (p = 1,00). La comparación independiente del Khipu Field Guide llega a lo mismo. La prueba reconoce la ficha de Huánuco (p = 0,001) y descarta que el corpus tenga dos o más copias bien conservadas del tramo local de 1549. Frente a un registro aislado, dañado o con otras cifras su poder es bajo (ver «Alcance del resultado negativo»).
-2. **El corpus sí tiene regularidades verificables**, confirmadas en una mitad del corpus que no se usó para buscarlas: valores grandes primero, y el color y el grupo ligados a la magnitud. Son compatibles con el género del modelo, pero no exclusivas de Huánuco (ver «Otros patrones»).
+2. **El corpus sí tiene regularidades verificables, y varias coinciden con la administración decimal que describen las fuentes:**
+   - grupos de valores redondos y grupos que suman centenas exactas (pachaka);
+   - secciones marcadas por la fijación recto/verso;
+   - valores y totales de grupo que decrecen a lo largo del quipu;
+   - color y grupo ligados a la magnitud.
+
+   Son compatibles con el género del modelo, pero no exclusivas de Huánuco (ver «Otros patrones» y «De la historia a la matemática»).
 3. **El mejor candidato a una estructura de Huánuco es QU0225**, que reproduce el patrón de las cuerdas 7–12 en proporciones (análisis secundario; ver «Otros patrones»).
 
 ## Plan de análisis (fijado antes de correr la prueba sobre el corpus)
@@ -164,6 +170,49 @@ Se plantearon después del resultado negativo de R6, así que son **exploratorio
   - La secundaria sí, y QU0225 es el candidato más cercano a una estructura de Huánuco en todo el análisis.
   - Parte de la señal (repetir a · b · a · b) se apoya en la regularidad general de valores repetidos. Son candidatos para que un arqueólogo los revise, no una confirmación.
 
+## De la historia a la matemática: hipótesis de administración decimal
+Cinco hipótesis sobre el **género** de registro (cómo se administraba), no sobre las cifras de Huánuco. Cada una sale de una fuente etnohistórica y se fijó antes de correrla (plan de las 13:40). Código: `exploratorio/etnohistoria.py`. La fijación recto/verso viene de la edición Large del corpus oficial (tablas `okr_cord` y `as1_as9_cord`, del mismo commit y verificadas con SHA-256). M = 1.000 mezclas, p unilateral en la dirección que predice la historia, Holm sobre las 6 pruebas primarias.
+
+| Hipótesis (fuente) | Prueba | Real | Azar | p (Holm) | QU1001 |
+|---|---|---|---|---|---|
+| **H1 · Cuotas decimales** (Murra 1983, pp. 81–82; Julien 1988, de segunda mano) | Grupos completos de ≥ 3 cuerdas con todos sus valores múltiplos de 10 | **87** | 41,2 | **0,006** | No informativo (casi todo redondo) |
+| H2 · Proporcionalidad (Murra 1983, p. 81; Polo de Ondegardo [1571]) | Cuerdas vecinas en razón 2, 3, 4, 5 o 10 (mezcla local) | 2.822 | 2.894 | 1,00 | 4 frente a 3,3 (p 0,43) |
+| **H3 · Conteo por pachaka** (jerarquía decimal: D'Altroy 2015; Zuloaga 2012) | Grupos que suman un múltiplo de 100 | **47** | 23,4 | **0,006** | 3 frente a 0,6 (p 0,013) |
+| **H4a · Mitades recto/verso** (Medrano y Urton 2018; FitzPatrick 2024) | Cambios recto↔verso a lo largo de la cuerda (94 fichas) | **1.167** | 2.969 | **0,006** | Sin dato de fijación |
+| H4b · Mitades equilibradas (Murra 1983, p. 79) | Desequilibrio de sumas entre R y V | 0,487 | 0,476 | 1,00 | Sin dato |
+| **H5 · Orden por rango** (Murra 1983, p. 84; Garcilaso [1609]) | ρ entre posición y total de cada grupo (270 fichas) | **−0,185** | 0,000 | **0,006** | −0,82 (p 0,02) |
+
+- **Secundarios:**
+  - grupos con todos sus valores múltiplos de 20: 13 frente a 4,5; múltiplos de 40: 4 frente a 0,4;
+  - grupos que suman un múltiplo de 100 con alguna parte no redonda: 40 frente a 20,6;
+  - cambios R/V que caen en un límite de grupo: 25,6 % frente a 14,7 % (todos p ≤ 0,002).
+- **Comprobación *post hoc*:** mezclando sólo entre cuerdas de la misma clase de magnitud (`exploratorio/etnohistoria_magnitud.py`), H1 queda en 87 frente a 60,9 (p 0,001) y H3 en 47 frente a 32,7 (p 0,006). El redondeo por grupo no se explica sólo porque las magnitudes se agrupen.
+- **Torsión S/Z como marca de mitad:** descartada antes de correr, porque sólo 6 fichas tienen ≥ 3 cuerdas S y ≥ 3 Z.
+
+**Lectura:**
+- **Redondeo decimal por grupo.** Los grupos con todos sus valores redondos duplican lo esperable, y los grupos que suman una centena exacta también, incluso cuando sus partes no son redondas. Es lo que se espera de cuotas y cuentas llevadas en unidades decimales (pachaka). Huánuco lo cumple.
+- **Recto/verso arma secciones.** La fijación cambia mucho menos que al azar y sus cambios coinciden con los límites de grupo: marca bloques, como se propuso para los quipus del valle del Santa. Pero las secciones R y V **no** suman cantidades parecidas, así que no aparece la división en dos mitades iguales que describe la visita.
+- **Orden por rango.** Los totales de grupo decrecen a lo largo del quipu, en Huánuco y en el corpus.
+- **No se sostiene** la proporcionalidad entre cuerdas vecinas.
+- **Alcance:**
+  - Son regularidades del sistema de registro, compatibles con el género del modelo. No prueban que un quipu registre servicios ni la visita de 1549.
+  - No conocemos la función de cada quipu: el redondeo también puede venir de otras convenciones de registro.
+  - Los bloques recto/verso pueden tener además una explicación técnica de fabricación.
+
+**Qué dicen realmente las fuentes** (verificadas después de fijar el plan; cambian la interpretación, no las pruebas):
+- **H1:** Murra (1983) habla de «una unidad doméstica por cada *pachaka* o centuria» (p. 81) y de cifras en múltiplos de cuatro (p. 82). Las cuotas de 40 o múltiplos de 40 de Julien (1988, pp. 264–266) las conocemos sólo citadas por D'Altroy (2018); no pudimos consultar el artículo.
+- **H2:** ninguna fuente predice razones simples entre cuotas de categorías distintas; Murra advierte que «estas cifras no son comparables» (p. 82). El resultado negativo es coherente con eso.
+- **H3:** las fuentes describen una jerarquía decimal **nominal**, en la que el número real de tributarios variaba (Zuloaga 2012; Murra 1983, nota 5). No predicen subtotales múltiplos de 100. Lo que encontramos es una regularidad empírica compatible con cuentas redondeadas, no algo que las fuentes exijan.
+- **H4:**
+  - La división de Murra (p. 79: «dos partes, de dos *waranga* cada una») es geográfica, por el río; no la llama hanan/hurin.
+  - En los quipus del valle del Santa, la fijación recto/verso divide a los tributarios en mitades (Medrano y Urton 2018). Pero cada quipu está fijado casi entero en un solo sentido (FitzPatrick 2024), y la etiqueta depende de cómo se oriente el quipu.
+  - Nuestros bloques recto/verso están dentro de una misma ficha: es otro nivel.
+- **H5:**
+  - Murra (p. 84) dice que, en el quipu de Canta (1553), lo producido para el Cuzco «se anuda consistentemente antes que» lo de las instalaciones regionales.
+  - Garcilaso habla de cosas «puestas por su orden, empezando de las de más calidad».
+  - En sus conferencias de 1969 (publicadas en 2017), Murra considera las dos cuotas de 500, al final de la lista, como las más importantes: **rango no es lo mismo que valores decrecientes**. La tendencia decreciente es compatible con «lo estatal antes que lo regional», pero no la demuestra.
+- **Dirección del nudo:** la marca de mitad que propone Hyland, Ware y Clark (2014) es la **dirección del nudo** (S/Z), no la torsión del hilo que habíamos descartado. Queda como línea pendiente.
+
 ## Comparación: regla de dos bloques de 2.000 (método original)
 Búsqueda por ficha y vacío = 0, como en el Colab; valor p por pieza con 1.000 mezclas.
 
@@ -226,12 +275,13 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 - En el dibujo de la diapositiva 6 los colores AB y W de las cuerdas 7–21 aparecen invertidos respecto de la ficha; R6 sólo exige que alternen dos colores, así que no le afecta.
 - Si «6G» designa las cuerdas 7–12; falta que lo confirme Alejo Rojas.
 - Si los patrones exploratorios ya están descritos en la literatura. La relación entre color y magnitud recuerda la distinción de Hyland entre bandas y seriación; no la revisamos a fondo.
-- Las citas de Murra (1983) se tomaron de un escaneo pasado por OCR; hay que cotejarlas con el original.
+- Las citas de Murra (1983) se cotejaron sobre el escaneo. No pudimos consultar Julien (1988) ni el texto completo de Hyland, Ware y Clark (2014).
 - Una coincidencia numérica no es una traducción ni prueba que el quipu registre servicios al Inca.
 
 ## Uso del corpus
 - **Open Quipu, edición Medium** (commit `3b88bc3`; `medium/cords.csv` y `medium/quipus.csv` tienen el mismo SHA-256 en el commit `00f56d7`): 600 piezas del inventario (`quipu_id`) y 52.706 cuerdas; 587 fichas (`quipu_id`, `record_index`) con colgantes, en 582 piezas.
 - **R6:** se recorren las 587 fichas; 61 tienen una ventana evaluable. **Dos bloques:** 520 piezas con alguna ficha de 2 o más grupos (79 en modo estricto). Las no evaluadas y su motivo están en «Casos no evaluados».
+- **Edición Large** (mismo commit), sólo las tablas de cuerdas `okr_cord` y `as1_as9_cord`, para la fijación recto/verso de las colgantes: 36.232 de 37.526 colgantes quedan enlazadas por `cord_id` y 25.387 tienen fijación R o V. Se descarga y verifica con SHA-256 igual que la Medium.
 - **Ficha de referencia QU1001** (Huánuco) de las bases del hackatón, usada sólo como control positivo (no compite).
 - Colores: tabla `okr_ascher_color_dc` de la edición Large (códigos Ascher → RGB).
 - Los datos **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar. `resultados/` sólo guarda cifras agregadas (conteos, valores p, D por ficha y motivos por pieza), nunca filas de cuerdas.
@@ -249,6 +299,8 @@ python exploratorio/secuencia.py          # otros patrones: secuencia, color/gru
 python exploratorio/secuencia_robustez.py # comprobaciones post hoc de la secuencia (≈ 1 min)
 python exploratorio/patrones.py           # descubrimiento y confirmación en dos mitades (≈ 4 min)
 python exploratorio/patron_6g.py          # patrón de las cuerdas 7–12 (≈ 3 min)
+python exploratorio/etnohistoria.py       # hipótesis de administración decimal (≈ 4 min)
+python exploratorio/etnohistoria_magnitud.py   # comprobación post hoc por magnitud (≈ 1 min)
 ```
 Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256; si ya tienes la copia oficial, cópiala en `data/`.
 
@@ -260,7 +312,7 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 | `app.py` | App Streamlit: resultado de R6, Huánuco frente al candidato, método de dos bloques (ranking, visor, detector, conclusiones) y taller |
 | `verificar.py` | Comprobaciones con `assert`: caso sintético, ambos modos de vacíos, control positivo, R6, δ y `resultados/` |
 | `resultados/` | Cifras agregadas de la validación (las lee la app) y de los análisis exploratorios (`exploratorio_*.csv`) |
-| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia y patrón «6G» |
+| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G» e hipótesis etnohistóricas |
 | `taller.py` | Taller del quipucamayoc: convierte números en nudos, dibuja el quipu del usuario y genera retos de lectura |
 | `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
