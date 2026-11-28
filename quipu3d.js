@@ -17,7 +17,7 @@ catch (e) { avisar('Este navegador no puede mostrar 3D (WebGL). Usa la vista pla
 
 const VIT = D.modo === 'vitrina', TALLER = D.modo === 'taller', RETO = D.modo === 'reto';
 const R = VIT ? 0.075 : 0.12;            // radio de una colgante
-const SP = VIT ? 0.46 : 1.55;            // separación entre colgantes
+const SP = VIT ? 0.46 : 2.0;             // separación entre colgantes
 const GAP = VIT ? 0.5 : 0;               // espacio extra entre grupos
 const KS = 2.6 * R;                      // separación entre nudos simples de una cifra
 const BANDA = KS * 9.6;                  // alto de cada posición decimal
@@ -192,7 +192,15 @@ const pick = instancias(GEO.cuerda, new THREE.MeshBasicMaterial({ visible: false
 
 const fuente = (px, w = 600) => `${w} ${px}px Archivo, sans-serif`;
 await Promise.race([document.fonts.load(fuente(48)), new Promise((r) => setTimeout(r, 1500))]);
-function rotulo(lineas, { alto = 0.42, color = '#24201C', ancla = 0.5, peso = 600 } = {}) {
+function partir(texto, max = 11) {
+  const out = [];
+  for (const p of String(texto).split(/\s+/)) {
+    if (out.length && (out[out.length - 1] + ' ' + p).length <= max) out[out.length - 1] += ' ' + p;
+    else out.push(p);
+  }
+  return out;
+}
+function rotulo(lineas, { alto = 0.42, color = '#24201C', ancla = 0.5, peso = 600, ancho = Infinity, vert = 0.5 } = {}) {
   const px = 56, cv = document.createElement('canvas'), cx = cv.getContext('2d');
   lineas = [].concat(lineas);
   cx.font = fuente(px, peso);
@@ -208,7 +216,8 @@ function rotulo(lineas, { alto = 0.42, color = '#24201C', ancla = 0.5, peso = 60
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   const h = alto * lineas.length * 1.25;
   sp.scale.set((h * cv.width) / cv.height, h, 1);
-  sp.center.set(ancla, 0.5);
+  if (sp.scale.x > ancho) sp.scale.multiplyScalar(ancho / sp.scale.x);
+  sp.center.set(ancla, vert);
   scene.add(sp);
   textos.push(sp);
   return sp;
@@ -240,7 +249,8 @@ for (const fl of filas) {
     }
     fl.pend.forEach((o, i) => {
       const c = o.c, val = RETO ? '?' : miles(Math.round(c.v ?? 0));
-      rotulo([(c.t ? 'Σ ' : '') + c.e, val], { alto: 0.5 }).position.set(fl.xs[i], fl.y - fl.L - 1.2, 0);
+      rotulo([...partir((c.t ? 'Σ ' : '') + c.e), val], { alto: 0.46, ancho: SP * 0.92, vert: 1 })
+        .position.set(fl.xs[i], fl.y - fl.L - 0.35, 0);
     });
   }
 }

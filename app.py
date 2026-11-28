@@ -108,11 +108,13 @@ pos = ctl[ctl.prueba == "control positivo QU1001 (D)"].set_index("control").p_in
 iny = ctl[ctl.prueba.str.startswith("poder")].iloc[0]
 iny_sola = (R["r6_inyeccion"].query("~se_une_a_vecinas").D_con <= qc.R6_DELTA).mean()
 p2 = ctl[ctl.prueba == "control positivo QU1001 (error)"].p_inferior.iloc[0]
-CONTROLES = {"Control A": "Se mezclan las colgantes dentro de cada ficha; cada cuerda se lleva su valor, su vacío y su color.",
-             "Control B": "Los colores quedan fijos; los valores (con sus vacíos) se mezclan sólo entre cuerdas del "
-                          "mismo color dentro de la ficha.",
-             "Dos bloques de 2.000": "La regla original: dos bloques seguidos de 2.000 ±10 % por ficha (vacío = bloque "
-                                     "incompleto), frente a 1.000 mezclas dentro de cada ficha."}
+PRUEBAS = {"Mezclar cuerdas (A)": "A", "Mezclar dentro de cada color (B)": "B", "Regla de dos bloques": "2B"}
+CONTROLES = {"A": "Control A: se mezclan las colgantes dentro de cada ficha; cada cuerda se lleva su valor, su vacío y "
+                  "su color.",
+             "B": "Control B: los colores quedan fijos; los valores (con sus vacíos) se mezclan sólo entre cuerdas del "
+                  "mismo color dentro de la ficha.",
+             "2B": "La regla original: dos bloques seguidos de 2.000 ±10 % por ficha (vacío = bloque incompleto), "
+                   "frente a 1.000 mezclas dentro de cada ficha."}
 reconoce = lambda p: "la prueba sí la reconoce" if p < 0.05 else "esta regla no la reconoce"
 
 # ---------------------------------------------------------------- resultado
@@ -129,8 +131,9 @@ with tab_res:
                 f'de seis categorías del registro de Huánuco (1549) y repetimos la búsqueda en {fmt(M)} mezclas de sus '
                 'propias cuerdas.</p>', unsafe_allow_html=True)
 
-    ctrl = st.segmented_control("Ver la prueba con", list(CONTROLES), default="Control A") or "Control A"
-    if ctrl == "Dos bloques de 2.000":
+    elegido = st.segmented_control("Comparar el orden real con", list(PRUEBAS), default=list(PRUEBAS)[0])
+    ctrl = PRUEBAS[elegido or list(PRUEBAS)[0]]
+    if ctrl == "2B":
         d2, n2 = R["dos_bloques"], R["dos_bloques_nulos"]
         row = d2[(d2.vacios == "estricto") & np.isclose(d2.tolerancia, 0.10)].iloc[0]
         null = n2[n2.vacios == "estricto"]["0.10"].values
@@ -138,13 +141,12 @@ with tab_res:
         ev, sin, que = int(row.piezas_evaluadas), len(R["dos_bloques_piezas"]) - int(row.piezas_evaluadas), "piezas"
         p_ref, concepto = p2, "con dos bloques de 2.000 ±10 % en el orden real"
     else:
-        c = ctrl[-1]
-        row = pick(c)
-        null = R["r6_nulos"].query("control == @c")[f"{qc.R6_DELTA:.2f}"].values
+        row = pick(ctrl)
+        null = R["r6_nulos"].query("control == @ctrl")[f"{qc.R6_DELTA:.2f}"].values
         real, media, lo, hi, p = int(row.real), row.media_azar, row.ic95_inf, row.ic95_sup, row.p_exceso
         ev, que = int((fich_c.estado == "evaluable").sum()), "fichas"
         sin = len(fich_c) - ev
-        p_ref, concepto = pos[c], "parecidas a Huánuco en el orden real"
+        p_ref, concepto = pos[ctrl], "parecidas a Huánuco en el orden real"
     izq, der = st.columns([7, 5], gap="large")
     with izq:
         st.markdown(viz.khipu_hist(null, real), unsafe_allow_html=True)
@@ -171,13 +173,7 @@ with tab_res:
         "falta que la revise un arqueólogo.",
     ]), unsafe_allow_html=True)
 
-    with st.expander("Ver los conteos como tabla"):
-        vals = np.asarray(null).astype(int)
-        st.dataframe(pd.DataFrame({"piezas encontradas": range(min(vals.min(), real), max(vals.max(), real) + 1)})
-                     .assign(mezclas=lambda t: [(vals == v).sum() for v in t["piezas encontradas"]],
-                             orden_real=lambda t: np.where(t["piezas encontradas"] == real, "aquí", "")),
-                     hide_index=True)
-    with st.expander("Cómo se midió"):
+    with st.expander("Cómo se midió y qué tan fuerte es la prueba"):
         perfil = ", ".join(str(x[3]) for x in qc.R6_CATEGORIAS[:-1]) + f" y {qc.R6_CATEGORIAS[-1][3]}"
         st.markdown(f"""
 1. En cada ficha buscamos 6 tramos de color seguidos que alternen dos colores (A-B-A-B-A-B), sin vacíos.
@@ -188,37 +184,47 @@ with tab_res:
 4. Repetimos la búsqueda en {fmt(M)} mezclas de las cuerdas dentro de cada ficha y contamos cuántas veces el azar
    iguala o supera al orden real.
 
-Las seis categorías se ven en 3D en la pestaña **Huánuco y candidatos**.""")
-    with st.expander("Qué tan fuerte es la prueba"):
-        st.markdown(f"""
+**Qué tan fuerte es la prueba**
 - **Reconoce a Huánuco.** La ficha QU1001 da D = 0 y p = {dec(pos['A'], 3)} (control A) y {dec(pos['B'], 3)}
   (control B). La regla de dos bloques, en cambio, no la reconoce (p = {dec(p2, 3)}).
 - **Encuentra copias insertadas.** Al insertar las cuerdas 7–21 de Huánuco con ±20 % de ruido en 200 fichas reales,
   la detecta en el {dec(100 * iny.real, 1)} % de los casos ({100 * iny_sola:.0f} % si el bloque no se une por color con
   sus vecinas), frente a {100 * iny.media_azar:.0f} % sin inyección.
 - **Su límite.** Detecta dos o más copias bien conservadas del tramo local; frente a un registro aislado, dañado o con
-  otras cifras tiene poco poder (README, «Alcance del resultado negativo»).""")
-    with st.expander("Umbral δ y especificidad"):
-        c = "B" if ctrl == "Control B" else "A"
-        st.plotly_chart(viz.delta_curve_fig(res6[(res6.control == c) & (res6.perfil == "Huánuco")], qc.R6_DELTA),
-                        width="stretch")
-        spec = pd.DataFrame([dict(perfil=pf, proporciones=", ".join(str(x) for x in qc.R6_PERFILES[pf]), δ=d,
-                                  orden_real=int(r.real), media_mezclas=round(r.media_azar, 2), valor_p=round(r.p_exceso, 3))
-                             for pf in qc.R6_PERFILES for d in (qc.R6_DELTA, 0.20) for r in [pick(c, pf, d)]])
-        st.dataframe(spec, hide_index=True, width="stretch")
-        h20, plano = pick(c, d=0.20), pick(c, "plano", 0.20)
-        st.markdown(f"""
+  otras cifras tiene poco poder (README, «Alcance del resultado negativo»).
+
+Las seis categorías se ven en 3D en la pestaña **Huánuco y candidatos**.""")
+    with st.expander("Detalles técnicos"):
+        c = "B" if ctrl == "B" else "A"
+        t_conteo, t_delta, t_espec, t_fichas = st.tabs(["Conteos", "Umbral δ", "Especificidad", "Fichas evaluables"])
+        with t_conteo:
+            vals = np.asarray(null).astype(int)
+            st.dataframe(pd.DataFrame({"piezas encontradas": range(min(vals.min(), real), max(vals.max(), real) + 1)})
+                         .assign(mezclas=lambda t: [(vals == v).sum() for v in t["piezas encontradas"]],
+                                 orden_real=lambda t: np.where(t["piezas encontradas"] == real, "aquí", "")),
+                         hide_index=True)
+        with t_delta:
+            st.plotly_chart(viz.delta_curve_fig(res6[(res6.control == c) & (res6.perfil == "Huánuco")], qc.R6_DELTA),
+                            width="stretch")
+        with t_espec:
+            spec = pd.DataFrame([dict(perfil=pf, proporciones=", ".join(str(x) for x in qc.R6_PERFILES[pf]), δ=d,
+                                      orden_real=int(r.real), media_mezclas=round(r.media_azar, 2),
+                                      valor_p=round(r.p_exceso, 3))
+                                 for pf in qc.R6_PERFILES for d in (qc.R6_DELTA, 0.20) for r in [pick(c, pf, d)]])
+            st.dataframe(spec, hide_index=True, width="stretch")
+            h20, plano = pick(c, d=0.20), pick(c, "plano", 0.20)
+            st.markdown(f"""
 Con un umbral laxo (δ = 0,20) aparecen {int(h20.real)} piezas frente a {dec(h20.media_azar)} al azar
 (p = {dec(h20.p_exceso, 3)}): el orden real sí tiene estructura (tramos de color alternos con subtotales parecidos).
 Pero no es propia de Huánuco: el perfil plano (seis partes iguales) la capta mejor ({int(plano.real)} frente a
 {dec(plano.media_azar)}). Es una regularidad del corpus, no una firma de Huánuco.""")
-    with st.expander("Fichas evaluables"):
-        evr = ctl[(ctl.prueba == "fichas evaluables") & (ctl.control == c)].iloc[0]
-        st.markdown(f"Con al menos una ventana completa y alternante: {int(evr.real)} fichas en el orden real frente a "
-                    f"{dec(evr.media_azar, 1)} en las mezclas del control {c} (IC 95 %: {evr.ic95_inf:.0f}–"
-                    f"{evr.ic95_sup:.0f}).")
-        st.dataframe(fich_c.estado.value_counts().reindex(qc.R6_ESTADOS).rename("fichas").rename_axis("estado en el orden real"),
-                     width="stretch")
+        with t_fichas:
+            evr = ctl[(ctl.prueba == "fichas evaluables") & (ctl.control == c)].iloc[0]
+            st.markdown(f"Con al menos una ventana completa y alternante: {int(evr.real)} fichas en el orden real frente a "
+                        f"{dec(evr.media_azar, 1)} en las mezclas del control {c} (IC 95 %: {evr.ic95_inf:.0f}–"
+                        f"{evr.ic95_sup:.0f}).")
+            st.dataframe(fich_c.estado.value_counts().reindex(qc.R6_ESTADOS).rename("fichas")
+                         .rename_axis("estado en el orden real"), width="stretch")
     with st.expander("Otros patrones (exploratorios)"):
         st.markdown("""
 - Se buscaron después del resultado negativo y se confirmaron en una mitad del corpus que no se usó para buscarlos:
@@ -236,21 +242,24 @@ with tab_hc:
     top = fich_c[np.isfinite(fich_c.D)].sort_values("D").head(6)
     rk2 = get_ranking(2000.0, 0.10, "completo", False, "cero")
     top2 = rk2[rk2.quipu_id != "QU1001"].head(3).set_index("quipu_id")
-    opciones = ([("6G", q, 1) for q in CAND_6G] + [("R6", q, int(fi)) for q, fi in zip(top.quipu_id, top.ficha)]
-                + [("2B", q, int(top2.ficha[q])) for q in top2.index])
     dD = dict(zip(zip(top.quipu_id, top.ficha), top.D))
+    TIPOS = {"Patrón 6G (exploratorio)": ("6G", "Las cuerdas 7–12 de Huánuco: cuatro cuerdas de un color que repiten un "
+                                                "par de valores (a b a b) y dos de otro color (c d)."),
+             "Seis categorías": ("R6", f"Las 6 fichas más cercanas al perfil de las cuerdas 7–21 de Huánuco; el umbral "
+                                       f"calibrado es D ≤ {dec(qc.R6_DELTA)}."),
+             "Dos bloques de 2.000": ("2B", "La regla original del hackatón: dos bloques seguidos que sumen 2.000 ±10 %.")}
+    opciones = {"6G": [(q, 1) for q in CAND_6G], "R6": [(q, int(fi)) for q, fi in zip(top.quipu_id, top.ficha)],
+                "2B": [(q, int(top2.ficha[q])) for q in top2.index]}
+    etiquetas = {"6G": lambda q, fi: f"{q} ({prov(q)}), cuerdas {CAND_6G[q][0]}–{CAND_6G[q][1]}",
+                 "R6": lambda q, fi: f"{q} ({prov(q)}), ficha {fi}: D = {dec(dD[(q, fi)], 3)}",
+                 "2B": lambda q, fi: f"{q} ({prov(q)}): bloques de {fmt(top2.bloque_1[q])} y {fmt(top2.bloque_2[q])}"}
 
-    def etiqueta(o):
-        tipo, q, fi = o
-        if tipo == "6G":
-            return f"{q} ({prov(q)}), cuerdas {CAND_6G[q][0]}–{CAND_6G[q][1]}: patrón 6G, exploratorio"
-        if tipo == "R6":
-            return f"{q} ({prov(q)}), ficha {fi}: seis categorías, D = {dec(dD[(q, fi)], 3)}"
-        return f"{q} ({prov(q)}): dos bloques de {fmt(top2.bloque_1[q])} y {fmt(top2.bloque_2[q])}"
-
+    tipo_l = st.segmented_control("Tipo de parecido", list(TIPOS), default=list(TIPOS)[0]) or list(TIPOS)[0]
+    tipo, explica = TIPOS[tipo_l]
     sel, vista = st.columns([3, 1], vertical_alignment="bottom")
-    tipo, q, fi = sel.selectbox("Candidato", opciones, format_func=etiqueta)
+    q, fi = sel.selectbox("Candidato", opciones[tipo], format_func=lambda o: etiquetas[tipo](*o), help=explica)
     plana = vista.toggle("Vista plana (2D)", False, help="El mismo dibujo en dos dimensiones, sin 3D.")
+    st.caption(explica)
     fc = fichas[(q, fi)]
     if tipo == "R6":
         _, cat_h, _ = qc.r6_view(fh)

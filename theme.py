@@ -33,7 +33,6 @@ h2 {{ line-height: 1.15 !important; max-width: 44ch; }}
 [data-testid="stHeader"] {{ background: transparent; pointer-events: none; }}
 [data-testid="stHeader"] * {{ pointer-events: auto; }}
 [data-testid="stMainBlockContainer"] {{ padding-top: 2rem; max-width: 1280px; }}
-:focus-visible {{ outline: 2px solid var(--cochinilla) !important; outline-offset: 2px; }}
 
 /* cuerda principal: la barra de pestañas, con torsión en S; las pestañas cuelgan de ella */
 .stTabs [role="tablist"] {{
@@ -47,6 +46,8 @@ h2 {{ line-height: 1.15 !important; max-width: 44ch; }}
 .stTabs [role="tab"][aria-selected="true"]::before {{ background: var(--cochinilla); width: 3px; height: 17px; }}
 .stTabs [role="tab"] p {{ font-size: 1.02rem; font-weight: 450; color: var(--tinta2); }}
 .stTabs [role="tab"][aria-selected="true"] p {{ font-weight: 650; color: var(--hollin); }}
+.stTabs [role="tab"]:focus-visible {{ outline: none !important; }}
+.stTabs [role="tab"][data-focus-visible] p {{ text-decoration: underline 2px var(--cochinilla); text-underline-offset: 5px; }}
 .stTabs [role="tablist"]::after, .stTabs [role="tab"] .react-aria-SelectionIndicator {{ display: none; }}
 .stTabs .stTabs [role="tablist"] {{ position: static; background: none; padding-top: 0; gap: 1.4rem; }}
 .stTabs .stTabs [role="tablist"]::after, .stTabs .stTabs [role="tab"] .react-aria-SelectionIndicator {{ display: block; }}

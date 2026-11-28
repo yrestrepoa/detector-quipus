@@ -243,7 +243,7 @@ def _svg_colgante(cols, counts, real, M, por_fila, d, r, clase, unidad):
         for t in range(min(por_fila, c)):
             k = (c - t + por_fila - 1) // por_fila
             xt = x0 + t * d + d / 2
-            g.append(f'<line x1="{xt:.1f}" y1="{y_cuerda + 3}" x2="{xt:.1f}" y2="{y0 + (k - 0.5) * d:.1f}" '
+            g.append(f'<line x1="{xt:.1f}" y1="{y_lab + 5}" x2="{xt:.1f}" y2="{y0 + (k - 0.5) * d:.1f}" '
                      f'stroke="{BAR}" stroke-width="0.7" stroke-opacity="0.55"/>')
         g += [f'<circle cx="{x0 + (i % por_fila) * d + d / 2:.1f}" cy="{y0 + (i // por_fila) * d + d / 2:.1f}" '
               f'r="{r}" fill="{BAR}"/>' for i in range(c)]
@@ -264,7 +264,7 @@ def khipu_hist(null: np.ndarray, real: int, unidad=("pieza", "piezas")) -> str:
     cols = list(range(min(null.min(), real), max(null.max(), real) + 1))
     counts = [int((null == v).sum()) for v in cols]
     M = len(null)
-    return ('<div class="kh">' + _svg_colgante(cols, counts, real, M, 20, 8, 2.7, "ancho", unidad)
+    return ('<div class="kh">' + _svg_colgante(cols, counts, real, M, 16, 7, 2.5, "ancho", unidad)
             + _svg_colgante(cols, counts, real, M, 15, 5, 1.8, "angosto", unidad) + "</div>")
 
 
