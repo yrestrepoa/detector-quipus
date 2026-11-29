@@ -92,7 +92,7 @@ def _modulo(nombre: str) -> str:
     return f'<script type="module">{js}</script>\n'
 
 
-def html(datos: dict) -> str:
+def html(datos: dict, modulos=MODULOS) -> str:
     """Documento completo de la página continua, listo para `st.iframe(..., height="content")`."""
     js_datos = json.dumps(datos, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
@@ -102,4 +102,4 @@ def html(datos: dict) -> str:
 <style id="estilos-cu">{CSS}</style></head>
 <body><div id="cuerda"></div>
 <script type="application/json" id="datos">{js_datos}</script>
-{"".join(_modulo(m) for m in MODULOS)}</body></html>"""
+{"".join(_modulo(m) for m in modulos)}</body></html>"""

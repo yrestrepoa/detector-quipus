@@ -117,7 +117,7 @@ function armar() {
     r.enlace = nudo(ol, s.id, s.corto ?? s.id, s.nudo);
     secs.push(r);
   }
-  nudo(ol, 'metodo', 'Método', 'sub').parentElement.className = 'cu-sub';
+  if (D.metodo !== false) nudo(ol, 'metodo', 'Método', 'sub').parentElement.className = 'cu-sub';
   ol.addEventListener('click', (e) => {
     const a = e.target.closest('a.cu-nudo');
     if (!a) return;
@@ -261,7 +261,15 @@ function enfocar(e) {
 async function ir(id) {
   const r = secs.find((x) => x.s.id === id);
   const m = r ? null : (marco ? padre.document : document).getElementById(id);
-  if (!r && !m) return;
+  if (!r && !m) {
+    const vista = D.otras?.[id];
+    const b = vista && marco && [...padre.document.querySelectorAll('button')].find((x) => x.textContent.trim() === vista);
+    if (b) {
+      b.scrollIntoView({ block: 'start' });
+      b.click();
+    }
+    return;
+  }
   for (const o of secs) {
     if (o === r) break;
     if (enLinea(o) && !montados.has(o.linea)) montar(o.linea, o);
