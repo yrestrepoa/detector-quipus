@@ -310,7 +310,7 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 - **Edición Large** (mismo commit), sólo las tablas de cuerdas `okr_cord` y `as1_as9_cord`, para la fijación recto/verso de las colgantes (en la práctica viene toda de `okr_cord`; `as1_as9_cord` no la registra): 36.232 de 37.526 colgantes quedan enlazadas por `cord_id` y 25.387 tienen fijación R o V. Se descarga y verifica con SHA-256 igual que la Medium.
 - **Ficha de referencia QU1001** (Huánuco) de las bases del hackatón, usada sólo como control positivo (no compite).
 - Colores: tabla `okr_ascher_color_dc` de la edición Large (códigos Ascher → RGB).
-- Los datos **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar. `resultados/` sólo guarda cifras agregadas (conteos, valores p, D por ficha y motivos por pieza), nunca filas de cuerdas.
+- Los datos del corpus **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar. La única excepción es la ficha QU1001 (26 colgantes y 2 subsidiarias), copiada en `quipu_core.py` de la página pública de las bases porque es el modelo y el control positivo. `resultados/` sólo guarda cifras agregadas (conteos, valores p, D por ficha y motivos por pieza), nunca filas de cuerdas.
 
 ## Cómo reproducir
 ```bash
@@ -337,6 +337,7 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 | `quipu_core.py` | Descarga y verifica los datos; búsqueda de bloques por ficha; puntaje; mezclas; prueba global; regla R6, calibración de δ y validación (`python quipu_core.py`); colores |
 | `viz.py` | Dibujo del quipu (cuerda principal, colgantes con colores reales, subsidiarias, bloques) y gráficos |
 | `app.py` | App Streamlit: resultado de R6, Huánuco frente al candidato, método de dos bloques (ranking, visor, detector, conclusiones) y taller |
+| `cuerda.py`, `viz3d.py` y `*.js` | Página «Una sola cuerda»: recorrido guiado del resultado, candidatos en 3D y taller. `cuerda.py` arma la página, `viz3d.py` prepara las cuerdas y los módulos JavaScript dibujan cada sección |
 | `verificar.py` | Comprobaciones con `assert`: caso sintético, ambos modos de vacíos, control positivo, R6, δ y `resultados/` |
 | `resultados/` | Cifras agregadas de la validación (las lee la app) y de los análisis exploratorios (`exploratorio_*.csv`) |
 | `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G», sensibilidad G6 e hipótesis etnohistóricas |
@@ -345,7 +346,11 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
 
 ## Uso de IA
-Usamos **Claude (Anthropic)** como asistente de programación. Claude escribió la mayor parte del código (`quipu_core.py`, `viz.py`, `app.py`, `theme.py`, `taller.py` y el notebook) y de los textos, a partir del método que el equipo había probado antes en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones) y de las ideas del equipo descritas arriba (app visual, diseño andino, filtros y taller). Claude también propuso las mejoras metodológicas (ventana libre, control positivo, curva de objetivos y corrección por comparaciones múltiples). El equipo revisó los resultados, comprobó que reproducen los del Colab original y puede explicar cada módulo.
+Usamos **Claude (Anthropic)**, a través de Claude Code, como asistente de programación, análisis y redacción.
+- **Código:** Claude escribió la mayor parte: `quipu_core.py`, `app.py`, `cuerda.py`, `viz.py`, `viz3d.py`, `theme.py`, `taller.py`, los módulos JavaScript de la página (`cuerda.js`, `recorrido.js`, `candidatos.js`, `quipu3d.js` y `taller3d.js`), `verificar.py`, los scripts de `exploratorio/` y el notebook.
+- **Método:** el punto de partida fue el análisis que el equipo probó primero en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones). Con Claude se diseñaron e implementaron las mejoras de ese método (ventana libre, control positivo, curva de objetivos y corrección por comparaciones múltiples), la regla de seis categorías (R6) con su plan de análisis, los controles, el poder por inyección, los análisis exploratorios, la sensibilidad G6 y la revalidación. La reimplementación independiente la hizo un agente de Claude a partir de la especificación escrita, sin ver el código original.
+- **Textos y fuentes:** Claude redactó la mayor parte del README y de los textos de la app, y ayudó a buscar y leer las fuentes (Murra 1983, *Textos andinos*, Khipu Field Guide). Lo que no pudimos consultar está en «Qué no pudimos comprobar».
+- **Equipo:** eligió la pregunta, aportó las ideas de «Ideas y aportes del equipo», revisó los resultados, comprobó que reproducen los del Colab original y puede explicar cada módulo.
 
 ## Créditos y licencia
 Datos: [Open Quipu](https://github.com/open-quipu/quipus) (MIT), basado en [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748). Modelo etnohistórico: Alejo Rojas. Código bajo licencia MIT.
