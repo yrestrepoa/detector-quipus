@@ -1,0 +1,21 @@
+huella,negativos,voto,votos_minimos,recall_copias,N_real,N_azar,ic95_azar,p,D_max_marcadas,control_positivo_p,inyeccion_sin_pct,inyeccion_con_pct
+huanuco,dirichlet,mayoría,8,1.0,7,1.538,"[0.0, 4.0]",0.001998001998001998,0.181,0.000999000999000999,1.5,80.0
+huanuco,dirichlet,calibrado,15,1.0,0,0.272,"[0.0, 2.0]",1.0,,0.000999000999000999,0.0,79.5
+huanuco,mezclas,mayoría,8,1.0,9,2.231,"[0.0, 5.0]",0.000999000999000999,0.199,0.000999000999000999,1.5,80.0
+huanuco,mezclas,calibrado,15,1.0,1,0.447,"[0.0, 2.0]",0.35664335664335667,0.114,0.000999000999000999,0.0,79.5
+plana,dirichlet,mayoría,8,1.0,18,4.302,"[1.0, 8.0]",0.000999000999000999,0.167,,,
+plana,dirichlet,calibrado,15,0.992,11,1.261,"[0.0, 4.0]",0.000999000999000999,0.115,,,
+plana,mezclas,mayoría,8,1.0,20,3.7,"[1.0, 8.0]",0.000999000999000999,0.167,,,
+plana,mezclas,calibrado,15,0.983,11,0.912,"[0.0, 3.0]",0.000999000999000999,0.11,,,
+decreciente,dirichlet,mayoría,8,1.0,8,1.978,"[0.0, 5.0]",0.000999000999000999,0.152,,,
+decreciente,dirichlet,calibrado,15,0.997,1,0.412,"[0.0, 2.0]",0.3436563436563437,0.051,,,
+decreciente,mezclas,mayoría,8,1.0,9,2.336,"[0.0, 5.0]",0.000999000999000999,0.171,,,
+decreciente,mezclas,calibrado,15,0.996,2,0.474,"[0.0, 2.0]",0.08191808191808192,0.093,,,
+invertida,dirichlet,mayoría,8,1.0,2,1.76,"[0.0, 4.0]",0.5444555444555444,0.191,,,
+invertida,dirichlet,calibrado,15,0.999,0,0.367,"[0.0, 2.0]",1.0,,,,
+invertida,mezclas,mayoría,8,1.0,1,2.109,"[0.0, 5.0]",0.8821178821178821,0.191,,,
+invertida,mezclas,calibrado,15,0.997,0,0.405,"[0.0, 2.0]",1.0,,,,
+creciente,dirichlet,mayoría,8,1.0,3,2.29,"[0.0, 5.0]",0.4005994005994006,0.168,,,
+creciente,dirichlet,calibrado,15,0.997,0,0.563,"[0.0, 2.0]",1.0,,,,
+creciente,mezclas,mayoría,8,1.0,3,2.513,"[0.0, 6.0]",0.46553446553446554,0.151,,,
+creciente,mezclas,calibrado,15,0.997,0,0.568,"[0.0, 3.0]",1.0,,,,

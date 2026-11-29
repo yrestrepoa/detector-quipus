@@ -21,6 +21,14 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
    Son compatibles con el género del modelo, pero no exclusivas de Huánuco (ver «Otros patrones» y «De la historia a la matemática»).
 3. **El mejor candidato a una estructura de Huánuco es QU0225**, que reproduce el patrón de las cuerdas 7–12 en proporciones (análisis secundario; ver «Otros patrones»).
 
+**Lo que piden las bases (resultado esperado) y dónde está:**
+
+| Resultado esperado | Qué entregamos |
+|---|---|
+| Firma validada respecto del modelo etnohistórico | La regla R6 reconoce la ficha de Huánuco (p = 0,001). Encuentra el 79,5 % de las copias con ruido escondidas en fichas reales, y el 100 % si la copia no se funde por color con sus vecinas. Sin patrón da falsos positivos el 2,3 % de las veces |
+| Candidatos priorizados con evidencia para un arqueólogo | QU0225 (patrón de las cuerdas 7–12, D6 = 0,044; 3 piezas frente a 0,011 al azar, p = 0,001, exploratorio). Top 5 por distancia, con cuerdas, proporciones y comparación del 5.º con el 6.º |
+| Demostración de que el hallazgo no es casualidad | 1.000 mezclas por prueba. Lo específico de Huánuco no supera al azar (0 frente a 0,28) y tampoco lo hace un k-NN calibrado. Las regularidades del registro decimal sí lo superan (H1, H3, H4a y H5; p con Holm = 0,006) |
+
 ## Plan de análisis (fijado antes de correr la prueba sobre el corpus)
 **Pregunta (nivel 3):** ¿las correspondencias con el modelo de Huánuco aparecen más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha?
 
@@ -47,7 +55,7 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
 - Poder por inyección: las cuerdas 7–21 de Huánuco, con ±20 % de ruido, insertadas en una posición al azar de 200 fichas reales elegidas al azar (semilla 0); fracción detectada con δ = 0,10 frente a la tasa sin inyección.
 - La regla de dos bloques de 2.000 (por ficha y con vacío = bloque incompleto) queda como comparación.
 
-**Transparencia:** antes de fijar este plan exploramos el corpus con un prototipo y varios δ (0,05 a 0,20). Por eso δ no se elige mirando el corpus: se calibró sólo con Huánuco y queda fijado aquí antes de correr la prueba final.
+**Transparencia:** antes de fijar este plan exploramos el corpus con un prototipo y varios δ (0,05 a 0,20). Por eso δ no se elige mirando el corpus: se calibró sólo con Huánuco y queda fijado aquí antes de correr la prueba final. Es verificable en el historial: el plan está en el commit `f0e92a5` (28-nov, 10:44) y los resultados en el commit siguiente, `f6f2dd8` (10:50).
 
 ## Resultado principal: regla de seis categorías (R6)
 M = 1.000 mezclas, semilla 0. «Piezas» = piezas del corpus (sin QU1001) con D ≤ δ. p = p de exceso; entre paréntesis, el IC 95 % de las mezclas.
@@ -85,10 +93,13 @@ M = 1.000 mezclas, semilla 0. «Piezas» = piezas del corpus (sin QU1001) con D 
 
 El más cercano, QU0059, es una ventana de seis cuerdas sueltas que suma 38 (Huánuco: 1.380): se parece en proporciones, no en escala.
 
+**Por qué el 5.º supera al 6.º.** QU0418 (D = 0,152) y QU0435 (D = 0,158) se separan por 0,006, y la mayor diferencia está en la categoría 3 (pastores). QU0435 coincide exactamente con Huánuco en la 4 (productores: 13 %), pero en la 3 tiene 7 % frente al 17 % de Huánuco, y eso le suma 0,050 a su distancia (a QU0418, 0,016). QU0418 se aleja más en las categorías 4 y 5, pero no lo bastante para perder el puesto. Este orden no es robusto: la ventana de QU0418 suma 14, así que una sola unidad mueve su proporción en ≈ 0,07, diez veces la diferencia. Es una razón más para no leer el top 5 como hallazgo: ninguno llega a δ = 0,10.
+
 ### Alcance del resultado negativo
 Revisión posterior al resultado, con simulaciones y una reimplementación independiente de R6 que coincide ficha por ficha:
 - **No es un error de código ni una regla demasiado estricta.** Con 20 variantes de la regla (colores agrupados por familias, sin exigir alternancia, tolerando vacíos, ventanas de 5 o 7 tramos), las fichas evaluables suben de 61 a 390 y, con δ = 0,10, ninguna variante de seis categorías supera al azar (p ≥ 0,30).
 - **Tampoco depende de delimitar las categorías por color.** Si las seis categorías locales se toman como seis grupos registrados seguidos (`okr_group_id`), con δ = 0,10 hay 1 pieza frente a 0,38 al azar (p = 0,31). Con δ = 0,15 y 0,20 aparecen 8 y 32 piezas (p ≤ 0,012), pero seis partes iguales encuentran más (39 y 51). Esta regla, además, no reconoce el modelo: con sus grupos oficiales, QU1001 queda a D = 0,155 de su propio perfil, más lejos que del perfil plano (0,144). La pieza más cercana es QU0465 (D = 0,064). Es una sensibilidad fijada antes de correrla, pero posterior al resultado principal (`exploratorio/g6.py`).
+- **Un clasificador entrenado tampoco la cambia.** R6 no es aprendizaje automático: la huella, la regla y δ se fijan sin mirar el corpus, que sólo sirve para ponerla a prueba. Para ver si un modelo entrenado encontraba algo que R6 no ve, entrenamos un k-NN (k = 15) con 5.000 copias de Huánuco con ruido frente a 5.000 proporciones al azar, y lo validamos con las mismas mezclas (`exploratorio/knn.py`, posterior al resultado principal). Con voto de mayoría marca 7 piezas frente a 1,5 al azar (p = 0,002), pero acepta ventanas hasta D = 0,18 y una huella decreciente cualquiera (6·5·4·3·2·1) encuentra lo mismo: 8 frente a 2,0; la plana, 18 frente a 4,3; la invertida y la creciente, no. Capta la tendencia «grandes primero», no a Huánuco. Con el voto calibrado como δ (15 de 15 vecinos), 0 piezas frente a 0,27 (p = 1). Con negativos tomados de mezclas del corpus: 9 frente a 2,2 y 1 frente a 0,45 (p = 0,36). Reconoce a Huánuco (p = 0,001) y detecta el 79,5–80 % de las inyecciones, como R6.
 - **La prueba está bien calibrada y es conservadora.** En 300 pseudo-corpus sin patrón da p < 0,05 el 2,3 % de las veces. Por eso p = 1 es también el resultado más común cuando no hay nada (73 %), y lo que pesa es el poder.
 - **Poder:**
 
@@ -98,6 +109,8 @@ Revisión posterior al resultado, con simulaciones y una reimplementación indep
   | Un solo registro | 0: se necesitan 2 piezas con D ≤ 0,10 para p < 0,05 |
   | Con el patrón real de vacíos (34 % de las colgantes) | 0,04–0,06 con 2 registros |
   | Mismo género con otra paleta u otro orden de categorías | ≈ 0–1 % por ficha |
+
+  El ruido no es lo que limita el poder. Con ruido de 0 a ±30 %, la prueba encuentra el 100 % de las copias insertadas que no se funden por color con sus vecinas (119 de 119 en cada nivel). Las que se funden quedan en 48–49 %. Lo que limita es delimitar las categorías por color (`exploratorio/poder.py`, sensibilidad posterior).
 
 - **Era esperable:**
   - El corpus es mayormente costero (37,5 % sin procedencia) y no tiene piezas de Huánuco ni de la sierra central.
@@ -310,7 +323,7 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 - **Edición Large** (mismo commit), sólo las tablas de cuerdas `okr_cord` y `as1_as9_cord`, para la fijación recto/verso de las colgantes (en la práctica viene toda de `okr_cord`; `as1_as9_cord` no la registra): 36.232 de 37.526 colgantes quedan enlazadas por `cord_id` y 25.387 tienen fijación R o V. Se descarga y verifica con SHA-256 igual que la Medium.
 - **Ficha de referencia QU1001** (Huánuco) de las bases del hackatón, usada sólo como control positivo (no compite).
 - Colores: tabla `okr_ascher_color_dc` de la edición Large (códigos Ascher → RGB).
-- Los datos **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar. `resultados/` sólo guarda cifras agregadas (conteos, valores p, D por ficha y motivos por pieza), nunca filas de cuerdas.
+- Los datos del corpus **no se incluyen en este repositorio** (las bases prohíben redistribuirlos): la app y el notebook los descargan de los enlaces oficiales al arrancar. La única excepción es la ficha QU1001 (26 colgantes y 2 subsidiarias), copiada en `quipu_core.py` de la página pública de las bases porque es el modelo y el control positivo. `resultados/` sólo guarda cifras agregadas (conteos, valores p, D por ficha y motivos por pieza), nunca filas de cuerdas.
 
 ## Cómo reproducir
 ```bash
@@ -326,6 +339,8 @@ python exploratorio/secuencia_robustez.py # comprobaciones post hoc de la secuen
 python exploratorio/patrones.py           # descubrimiento y confirmación en dos mitades (≈ 4 min)
 python exploratorio/patron_6g.py          # patrón de las cuerdas 7–12 (≈ 3 min)
 python exploratorio/g6.py                 # seis categorías por grupos registrados (unos segundos)
+python exploratorio/knn.py                # k-NN entrenado frente a R6 (≈ 5 min)
+python exploratorio/poder.py              # poder según el ruido (unos segundos)
 python exploratorio/etnohistoria.py       # hipótesis de administración decimal (≈ 4 min)
 python exploratorio/etnohistoria_magnitud.py   # comprobación post hoc por magnitud (≈ 1 min)
 ```
@@ -337,15 +352,20 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 | `quipu_core.py` | Descarga y verifica los datos; búsqueda de bloques por ficha; puntaje; mezclas; prueba global; regla R6, calibración de δ y validación (`python quipu_core.py`); colores |
 | `viz.py` | Dibujo del quipu (cuerda principal, colgantes con colores reales, subsidiarias, bloques) y gráficos |
 | `app.py` | App Streamlit: resultado de R6, Huánuco frente al candidato, método de dos bloques (ranking, visor, detector, conclusiones) y taller |
+| `cuerda.py`, `viz3d.py` y `*.js` | Página «Una sola cuerda»: recorrido guiado del resultado, candidatos en 3D y taller. `cuerda.py` arma la página, `viz3d.py` prepara las cuerdas y los módulos JavaScript dibujan cada sección |
 | `verificar.py` | Comprobaciones con `assert`: caso sintético, ambos modos de vacíos, control positivo, R6, δ y `resultados/` |
 | `resultados/` | Cifras agregadas de la validación (las lee la app) y de los análisis exploratorios (`exploratorio_*.csv`) |
-| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G», sensibilidad G6 e hipótesis etnohistóricas |
+| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G», sensibilidad G6, k-NN e hipótesis etnohistóricas |
 | `taller.py` | Taller del quipucamayoc: convierte números en nudos, dibuja el quipu del usuario y genera retos de lectura |
 | `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
 
 ## Uso de IA
-Usamos **Claude (Anthropic)** como asistente de programación. Claude escribió la mayor parte del código (`quipu_core.py`, `viz.py`, `app.py`, `theme.py`, `taller.py` y el notebook) y de los textos, a partir del método que el equipo había probado antes en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones) y de las ideas del equipo descritas arriba (app visual, diseño andino, filtros y taller). Claude también propuso las mejoras metodológicas (ventana libre, control positivo, curva de objetivos y corrección por comparaciones múltiples). El equipo revisó los resultados, comprobó que reproducen los del Colab original y puede explicar cada módulo.
+Usamos **Claude (Anthropic)**, a través de Claude Code, como asistente de programación, análisis y redacción.
+- **Código:** Claude escribió la mayor parte: `quipu_core.py`, `app.py`, `cuerda.py`, `viz.py`, `viz3d.py`, `theme.py`, `taller.py`, los módulos JavaScript de la página (`cuerda.js`, `recorrido.js`, `candidatos.js`, `quipu3d.js` y `taller3d.js`), `verificar.py`, los scripts de `exploratorio/` y el notebook.
+- **Método:** el punto de partida fue el análisis que el equipo probó primero en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones). Con Claude se diseñaron e implementaron las mejoras de ese método (ventana libre, control positivo, curva de objetivos y corrección por comparaciones múltiples), la regla de seis categorías (R6) con su plan de análisis, los controles, el poder por inyección, los análisis exploratorios, la sensibilidad G6, la comparación con un k-NN y la revalidación. La reimplementación independiente la hizo un agente de Claude a partir de la especificación escrita, sin ver el código original.
+- **Textos y fuentes:** Claude redactó la mayor parte del README y de los textos de la app, y ayudó a buscar y leer las fuentes (Murra 1983, *Textos andinos*, Khipu Field Guide). Lo que no pudimos consultar está en «Qué no pudimos comprobar».
+- **Equipo:** eligió la pregunta, aportó las ideas de «Ideas y aportes del equipo», revisó los resultados, comprobó que reproducen los del Colab original y puede explicar cada módulo.
 
 ## Créditos y licencia
 Datos: [Open Quipu](https://github.com/open-quipu/quipus) (MIT), basado en [Open Khipu Repository 2.1.0](https://doi.org/10.5281/zenodo.18025748). Modelo etnohistórico: Alejo Rojas. Código bajo licencia MIT.

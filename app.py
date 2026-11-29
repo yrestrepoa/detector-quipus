@@ -174,6 +174,15 @@ def get_datos_cuerda() -> dict:
            "corpus más piezas parecidas a Huánuco que el azar. Frente a un registro aislado, dañado o con otras cifras, "
            "la prueba tiene poco poder." if main.p_exceso >= 0.05 else
            "<strong>Resultado positivo</strong> con el umbral calibrado; revisar las piezas una por una.")
+    eh = pd.read_csv(qc.RESULTADOS / "exploratorio_etnohistoria.csv").set_index("hipotesis")
+    cifra = lambda x, n: fmt(x) if abs(x) >= 1000 else dec(round(x, n) + 0, n)
+    regularidades = [f"<strong>{et}</strong>: {cifra(eh.real[h], nr)} frente a {cifra(eh.media_azar[h], na)} al azar "
+                     f"(p con Holm = {dec(eh.holm[h], 3)})."
+                     for et, h, nr, na in [
+                         ("Grupos con todos sus valores redondos", "H1 grupos con todos sus valores múltiplos de 10", 0, 1),
+                         ("Grupos que suman centenas exactas (pachaka)", "H3 grupos que suman un múltiplo de 100", 0, 1),
+                         ("Totales de grupo que decrecen a lo largo del quipu (ρ)", "H5 ρ posición-total de grupo (270 fichas)", 3, 3),
+                         ("La fijación recto/verso cambia poco: arma secciones (cambios)", "H4a cambios recto↔verso (94 fichas)", 0, 0)]]
     res_a = res6[res6.control == "A"]
     aflojar = {pf: [[round(float(x.delta), 2), int(x.real), round(float(x.media_azar), 2), int(x.ic95_inf), int(x.ic95_sup),
                      round(float(x.p_exceso), 3)] for x in d.sort_values("delta").itertuples()]
@@ -200,6 +209,7 @@ def get_datos_cuerda() -> dict:
                  "patrón 6G) se buscaron después de este resultado.",
                  "<strong>Candidato, no confirmación.</strong> QU0225 es la pieza más cercana a una estructura de Huánuco; "
                  "falta que la revise un arqueólogo."],
+        regularidades=regularidades,
         cuerdas=[dict(n=int(c), v=int(v), hex=viz3d.hex_ascher(col), claro=col == "W")
                  for c, v, col, nivel, _ in qc.HUANUCO if nivel == 1 and 7 <= int(c) <= 21],
         categorias=[dict(nombre=nom.split(" · ")[1], a=a, b=b, sub=h, hex=viz3d.hex_ascher(col), claro=col == "W")
