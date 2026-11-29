@@ -230,7 +230,14 @@ def get_datos_cuerda() -> dict:
 
 
 theme.estilos(st)
-st.iframe(cuerda.html(get_datos_cuerda()), height="content")
+VISTAS = ("El resultado", "Arma tu quipu")
+vista = st.segmented_control("Vista", VISTAS, default=VISTAS[0], label_visibility="collapsed")
+if vista == VISTAS[1]:
+    st.iframe(cuerda.html(dict(get_datos_cuerda(), metodo=False), modulos=("quipu3d.js", "taller3d.js", "cuerda.js")),
+              height="content")
+    st.stop()
+st.iframe(cuerda.html(dict(get_datos_cuerda(), otras={"taller": VISTAS[1]}),
+                      modulos=tuple(m for m in cuerda.MODULOS if m != "taller3d.js")), height="content")
 
 # ---------------------------------------------------------------- método para especialistas
 st.markdown('<div id="metodo"></div>', unsafe_allow_html=True)
