@@ -94,7 +94,7 @@ def get_datos_cuerda() -> dict:
     ic = {"A": [int(pick("A").ic95_inf), int(pick("A").ic95_sup)], "B": [int(pick("B").ic95_inf), int(pick("B").ic95_sup)],
           "2B": [int(row2.ic95_inf), int(row2.ic95_sup)]}
     evaluables = fich_c[fich_c.estado == "evaluable"]
-    g6 = R["exploratorio_g6"].query("perfil == 'huanuco'")
+    g6 = pd.read_csv(qc.RESULTADOS / "exploratorio_g6.csv").query("perfil == 'huanuco'")
     g6 = g6[np.isclose(g6.delta, qc.R6_DELTA)].iloc[0]
 
     if main.p_exceso < 0.05:
