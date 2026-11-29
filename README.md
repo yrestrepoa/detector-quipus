@@ -89,6 +89,7 @@ El más cercano, QU0059, es una ventana de seis cuerdas sueltas que suma 38 (Hu�
 Revisión posterior al resultado, con simulaciones y una reimplementación independiente de R6 que coincide ficha por ficha:
 - **No es un error de código ni una regla demasiado estricta.** Con 20 variantes de la regla (colores agrupados por familias, sin exigir alternancia, tolerando vacíos, ventanas de 5 o 7 tramos), las fichas evaluables suben de 61 a 390 y, con δ = 0,10, ninguna variante de seis categorías supera al azar (p ≥ 0,30).
 - **Tampoco depende de delimitar las categorías por color.** Si las seis categorías locales se toman como seis grupos registrados seguidos (`okr_group_id`), con δ = 0,10 hay 1 pieza frente a 0,38 al azar (p = 0,31). Con δ = 0,15 y 0,20 aparecen 8 y 32 piezas (p ≤ 0,012), pero seis partes iguales encuentran más (39 y 51). Esta regla, además, no reconoce el modelo: con sus grupos oficiales, QU1001 queda a D = 0,155 de su propio perfil, más lejos que del perfil plano (0,144). La pieza más cercana es QU0465 (D = 0,064). Es una sensibilidad fijada antes de correrla, pero posterior al resultado principal (`exploratorio/g6.py`).
+- **Un clasificador entrenado tampoco la cambia.** R6 no es aprendizaje automático: la huella, la regla y δ se fijan sin mirar el corpus, que sólo sirve para ponerla a prueba. Para ver si un modelo entrenado encontraba algo que R6 no ve, entrenamos un k-NN (k = 15) con 5.000 copias de Huánuco con ruido frente a 5.000 proporciones al azar, y lo validamos con las mismas mezclas (`exploratorio/knn.py`, posterior al resultado principal). Con voto de mayoría marca 7 piezas frente a 1,5 al azar (p = 0,002), pero acepta ventanas hasta D = 0,18 y una huella decreciente cualquiera (6·5·4·3·2·1) encuentra lo mismo: 8 frente a 2,0; la plana, 18 frente a 4,3; la invertida y la creciente, no. Capta la tendencia «grandes primero», no a Huánuco. Con el voto calibrado como δ (15 de 15 vecinos), 0 piezas frente a 0,27 (p = 1). Con negativos tomados de mezclas del corpus: 9 frente a 2,2 y 1 frente a 0,45 (p = 0,36). Reconoce a Huánuco (p = 0,001) y detecta el 79,5–80 % de las inyecciones, como R6.
 - **La prueba está bien calibrada y es conservadora.** En 300 pseudo-corpus sin patrón da p < 0,05 el 2,3 % de las veces. Por eso p = 1 es también el resultado más común cuando no hay nada (73 %), y lo que pesa es el poder.
 - **Poder:**
 
@@ -326,6 +327,7 @@ python exploratorio/secuencia_robustez.py # comprobaciones post hoc de la secuen
 python exploratorio/patrones.py           # descubrimiento y confirmación en dos mitades (≈ 4 min)
 python exploratorio/patron_6g.py          # patrón de las cuerdas 7–12 (≈ 3 min)
 python exploratorio/g6.py                 # seis categorías por grupos registrados (unos segundos)
+python exploratorio/knn.py                # k-NN entrenado frente a R6 (≈ 5 min)
 python exploratorio/etnohistoria.py       # hipótesis de administración decimal (≈ 4 min)
 python exploratorio/etnohistoria_magnitud.py   # comprobación post hoc por magnitud (≈ 1 min)
 ```
@@ -340,7 +342,7 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 | `cuerda.py`, `viz3d.py` y `*.js` | Página «Una sola cuerda»: recorrido guiado del resultado, candidatos en 3D y taller. `cuerda.py` arma la página, `viz3d.py` prepara las cuerdas y los módulos JavaScript dibujan cada sección |
 | `verificar.py` | Comprobaciones con `assert`: caso sintético, ambos modos de vacíos, control positivo, R6, δ y `resultados/` |
 | `resultados/` | Cifras agregadas de la validación (las lee la app) y de los análisis exploratorios (`exploratorio_*.csv`) |
-| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G», sensibilidad G6 e hipótesis etnohistóricas |
+| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G», sensibilidad G6, k-NN e hipótesis etnohistóricas |
 | `taller.py` | Taller del quipucamayoc: convierte números en nudos, dibuja el quipu del usuario y genera retos de lectura |
 | `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
@@ -348,7 +350,7 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 ## Uso de IA
 Usamos **Claude (Anthropic)**, a través de Claude Code, como asistente de programación, análisis y redacción.
 - **Código:** Claude escribió la mayor parte: `quipu_core.py`, `app.py`, `cuerda.py`, `viz.py`, `viz3d.py`, `theme.py`, `taller.py`, los módulos JavaScript de la página (`cuerda.js`, `recorrido.js`, `candidatos.js`, `quipu3d.js` y `taller3d.js`), `verificar.py`, los scripts de `exploratorio/` y el notebook.
-- **Método:** el punto de partida fue el análisis que el equipo probó primero en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones). Con Claude se diseñaron e implementaron las mejoras de ese método (ventana libre, control positivo, curva de objetivos y corrección por comparaciones múltiples), la regla de seis categorías (R6) con su plan de análisis, los controles, el poder por inyección, los análisis exploratorios, la sensibilidad G6 y la revalidación. La reimplementación independiente la hizo un agente de Claude a partir de la especificación escrita, sin ver el código original.
+- **Método:** el punto de partida fue el análisis que el equipo probó primero en Colab (suma por grupos, corte en dos bloques, puntaje y permutaciones). Con Claude se diseñaron e implementaron las mejoras de ese método (ventana libre, control positivo, curva de objetivos y corrección por comparaciones múltiples), la regla de seis categorías (R6) con su plan de análisis, los controles, el poder por inyección, los análisis exploratorios, la sensibilidad G6, la comparación con un k-NN y la revalidación. La reimplementación independiente la hizo un agente de Claude a partir de la especificación escrita, sin ver el código original.
 - **Textos y fuentes:** Claude redactó la mayor parte del README y de los textos de la app, y ayudó a buscar y leer las fuentes (Murra 1983, *Textos andinos*, Khipu Field Guide). Lo que no pudimos consultar está en «Qué no pudimos comprobar».
 - **Equipo:** eligió la pregunta, aportó las ideas de «Ideas y aportes del equipo», revisó los resultados, comprobó que reproducen los del Colab original y puede explicar cada módulo.
 
