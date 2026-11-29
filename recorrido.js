@@ -212,8 +212,8 @@ function seccionPregunta() {
       nodo('h1', 'rc-h1', null, t).textContent = '¿Coincidencia real o casual?';
       nodo('p', 'rc-frase', null, t).textContent = D.frase;
       t.appendChild(cifras('rc-cifras'));
-      const nota = nodo('p', 'rc-nota', `Es un resultado ${D.p.A < 0.05 ? 'positivo' : 'negativo'}, con límites que conviene ` +
-        'leer antes de citarlo: <a href="#respuesta">están en «La respuesta»</a>.', t);
+      const nota = nodo('p', 'rc-nota', `Es un resultado ${D.p.A < 0.05 ? 'positivo' : 'negativo'} para Huánuco. Lo que el ` +
+        'corpus sí tiene de regular, y los límites que conviene leer antes de citarlo, <a href="#respuesta">están en «La respuesta»</a>.', t);
       nota.querySelector('a').addEventListener('click', (e) => {
         if (!globalThis.Cuerda) return;
         e.preventDefault();
@@ -648,7 +648,11 @@ function seccionRespuesta() {
         (cp < 0.05 ? `<p>La prueba sí funciona: reconoce la propia ficha de Huánuco (p = ${num(cp, 3)}). `
           : `<p>La prueba no reconoce la propia ficha de Huánuco (p = ${num(cp, 3)}). `) +
         `Cuando insertamos copias de su huella en fichas reales, la encuentra el ${num(P.total, 1)} % de las veces ` +
-        `(${num(P.sola)} % si la copia no se une por color con sus vecinas), frente a ${num(P.sin)} % sin copias.</p>`, cont);
+        `(${num(P.sola)} % si la copia no se une por color con sus vecinas), frente a ${num(P.sin)} % sin copias.</p>` +
+        '<h3>Lo que sí es regularidad</h3><p>El corpus tiene patrones que el azar no produce. Son propios del registro ' +
+        'administrativo decimal que describen las fuentes, no exclusivos de Huánuco. Son exploratorios: cada plan se fijó ' +
+        'antes de correrlo, pero después del resultado principal.</p>' +
+        `<ul>${D.regularidades.map((x) => `<li>${x}</li>`).join('')}</ul>`, cont);
       nodo('div', 'rc-limites', D.limites.map((x) => `<p>${x}</p>`).join(''), t);
       const acc = nodo('div', 'rc-acciones', null, t);
       boton(acc, 'Ver candidatos en 3D', () => globalThis.Cuerda?.ir('candidatos'), 'rc-primario');
