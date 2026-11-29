@@ -110,6 +110,8 @@ Revisión posterior al resultado, con simulaciones y una reimplementación indep
   | Con el patrón real de vacíos (34 % de las colgantes) | 0,04–0,06 con 2 registros |
   | Mismo género con otra paleta u otro orden de categorías | ≈ 0–1 % por ficha |
 
+  El ruido no es lo que limita el poder. Con ruido de 0 a ±30 %, la prueba encuentra el 100 % de las copias insertadas que no se funden por color con sus vecinas (119 de 119 en cada nivel). Las que se funden quedan en 48–49 %. Lo que limita es delimitar las categorías por color (`exploratorio/poder.py`, sensibilidad posterior).
+
 - **Era esperable:**
   - El corpus es mayormente costero (37,5 % sin procedencia) y no tiene piezas de Huánuco ni de la sierra central.
   - El Khipu Field Guide comparó con su corpus las listas de los chupaychos de *Textos Andinos* (m_04 y m_05) y las de otra visita de 1549 ordenada por La Gasca, la del repartimiento de Nicolás de Ribera en Guaura y Canta (m_57 a m_59; Pärssinen y Kiviharju 2010, doc. 36). No halló quipus similares en ninguna.
@@ -338,6 +340,7 @@ python exploratorio/patrones.py           # descubrimiento y confirmación en do
 python exploratorio/patron_6g.py          # patrón de las cuerdas 7–12 (≈ 3 min)
 python exploratorio/g6.py                 # seis categorías por grupos registrados (unos segundos)
 python exploratorio/knn.py                # k-NN entrenado frente a R6 (≈ 5 min)
+python exploratorio/poder.py              # poder según el ruido (unos segundos)
 python exploratorio/etnohistoria.py       # hipótesis de administración decimal (≈ 4 min)
 python exploratorio/etnohistoria_magnitud.py   # comprobación post hoc por magnitud (≈ 1 min)
 ```
