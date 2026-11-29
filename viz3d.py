@@ -7,7 +7,6 @@ dibujan a partir del valor registrado (el corpus no guarda la posición de cada 
 from __future__ import annotations
 
 import json
-from html import escape
 from pathlib import Path
 
 import pandas as pd
@@ -24,7 +23,7 @@ NOMBRES = {"W": "blanco", "AB": "café claro", "MB": "café medio", "KB": "café
            "LK": "negro", "MG": "gris medio", "BL": "azul pálido"}
 
 
-def _hex(code: str) -> str | None:
+def hex_ascher(code: str) -> str | None:
     c = qc.ASCHER_RGB.get(code)
     return None if c is None else "#%02x%02x%02x" % tuple(int(round(x * 255)) for x in c[:3])
 
@@ -36,7 +35,7 @@ def nombre_color(code: str) -> str:
 def _cuerda(r, kids, flag) -> dict:
     toks = qc.color_tokens(r.color_pattern)
     d = dict(n=f"{r.recorded_order:.0f}", v=None if pd.isna(r.total_value) else float(r.total_value),
-             c=[h for h in map(_hex, toks) if h], cn=" y ".join(map(nombre_color, toks)) or "sin color registrado")
+             c=[h for h in map(hex_ascher, toks) if h], cn=" y ".join(map(nombre_color, toks)) or "sin color registrado")
     if flag is not None:
         d["on"] = flag
     if r.cord_id in kids:
@@ -74,77 +73,29 @@ def tramos(posiciones, texto: str) -> list[tuple[int, int, str]]:
 
 def fila_taller(cuerdas: list[dict]) -> dict:
     """cuerdas del taller: [{'etiqueta', 'valor', 'color' (código Ascher), 'total'}]."""
-    return dict(id="", marcas=[], cuerdas=[dict(n=str(i + 1), v=float(c["valor"]), c=[_hex(c["color"])],
+    return dict(id="", marcas=[], cuerdas=[dict(n=str(i + 1), v=float(c["valor"]), c=[hex_ascher(c["color"])],
                                                 cn=nombre_color(c["color"]), e=c["etiqueta"], t=bool(c.get("total")), g=0)
                                            for i, c in enumerate(cuerdas)])
 
 
-GLIFOS = {
-    "simple": '<svg viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0v18"/><circle cx="7" cy="9" r="3.4"/></svg>',
-    "largo": '<svg viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0v18M3 4l8 2M3 8l8 2M3 12l8 2"/></svg>',
-    "ocho": '<svg viewBox="0 0 14 18" aria-hidden="true"><path d="M7 0v18"/><circle cx="7" cy="6" r="2.6"/>'
-            '<circle cx="7" cy="12" r="2.6"/></svg>',
-    "vacio": '<svg viewBox="0 0 14 18" aria-hidden="true"><circle cx="7" cy="9" r="4"/><path d="M3 13l8-8"/></svg>',
-}
-
 CSS = """
-:root{--algodon:#F4F4F0;--collpa:#E3E2DA;--hollin:#24201C;--cochinilla:#9E2A3A;--tinta2:#57514A}
-*{box-sizing:border-box}[hidden]{display:none!important}
-html,body{margin:0;height:100%;background:var(--algodon);color:var(--hollin);font:15px/1.45 Archivo,sans-serif}
-.v{display:flex;flex-direction:column;height:100%;gap:.45rem;padding:1px}
-.escena{position:relative;flex:1;min-height:220px;background:var(--collpa);border-radius:3px;overflow:hidden}
-canvas{display:block;width:100%;height:100%;touch-action:pan-y;outline:none;cursor:grab}
-canvas:focus-visible{box-shadow:inset 0 0 0 2px var(--cochinilla)}
-.aviso{position:absolute;inset:0;display:grid;place-items:center;padding:1rem;text-align:center;color:var(--tinta2)}
-.barra{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center}
-button{font:inherit;font-size:.9rem;min-height:36px;min-width:36px;padding:.2rem .65rem;border:1px solid #C9C6BC;
-  background:var(--algodon);color:var(--hollin);border-radius:3px;cursor:pointer}
-button:hover{border-color:var(--hollin)}button:disabled{opacity:.45;cursor:default}
-button:focus-visible{outline:2px solid var(--cochinilla);outline-offset:2px}
-.pista{font-size:.82rem;color:var(--tinta2);margin-left:auto;max-width:44ch}
-@media (pointer:coarse){.fino{display:none}}@media (pointer:fine){.grueso{display:none}}
-#lectura{margin:0;min-height:2.9em;font-size:.93rem}
-mark{background:#EFD6DA;color:inherit;padding:0 .15em;border-radius:2px}
-.nota{margin:0;font-size:.8rem;color:var(--tinta2);display:flex;flex-wrap:wrap;gap:.2rem .9rem}
-.nota svg{width:11px;height:15px;vertical-align:-3px;margin-right:.25rem;fill:none;stroke:var(--hollin);stroke-width:1.6}
-.paso{border-top:1px solid #D3D1C8;padding-top:.45rem}
-.num{margin:0;font:600 1.45rem/1.2 Piazzolla,serif;font-variant-numeric:lining-nums}
-.num span{color:var(--tinta2)}.num span.hecha{color:var(--hollin)}
-.num span.activa{color:var(--cochinilla);text-decoration:underline 3px;text-underline-offset:5px}
-#pasoTxt{margin:.2rem 0 .4rem;min-height:1.4em}
-@media (max-width:520px){.pista{margin-left:0}}
+:root{--algodon:#F4F4F0;--collpa:#E3E2DA;--hollin:#24201C;--tinta2:#57514A;--linea:#D3D1C8;--cochinilla:#9E2A3A;
+  --vellon:#8A8172}
+html,body{margin:0;height:100%;background:var(--algodon);color:var(--hollin)}
+#v{height:100%;padding:4px}
 """
 
 
 def html(filas: list[dict], modo: str = "vitrina", resumen: str = "") -> str:
-    datos = json.dumps(dict(three=THREE, modo=modo, filas=filas), ensure_ascii=False,
+    datos = json.dumps(dict(three=THREE, modo=modo, filas=filas, resumen=resumen, alto="100%"), ensure_ascii=False,
                        separators=(",", ":")).replace("</", "<\\/")
-    nota = ([f'<span>{GLIFOS["simple"]}nudo simple</span>', f'<span>{GLIFOS["largo"]}nudo largo</span>',
-             f'<span>{GLIFOS["ocho"]}nudo en ocho</span>']
-            + ([f'<span>{GLIFOS["vacio"]}sin dato</span>', "<span>En color, lo que coincide; en gris, el resto.</span>",
-                "<span>Nudos dibujados a partir del valor registrado; colores Ascher aproximados.</span>"]
-               if modo == "vitrina" else []))
-    paso = ("""<div id="paso" class="paso" hidden><p id="pasoNum" class="num" aria-live="polite"></p>
-<p id="pasoTxt"></p><div class="barra"><button id="p-cero">Empezar de cero</button>
-<button id="p-ant">Cifra anterior</button><button id="p-sig">Siguiente cifra</button>
-<button id="p-todo">Ver todos los nudos</button></div></div>""" if modo == "taller" else "")
-    inicio = ("Toca o haz clic en una cuerda para ver sus nudos." if modo != "vitrina"
-              else "Pasa el cursor sobre una cuerda, o tócala, para leer su valor y sus nudos.")
     return f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="{FUENTES}">
-<style>{CSS}</style></head><body><div class="v">
-<div class="escena"><canvas id="lienzo" tabindex="0" role="application" aria-roledescription="vitrina 3D"
- aria-label="{escape(resumen)}" aria-describedby="ayuda"></canvas><div id="aviso" class="aviso" hidden></div></div>
-<div class="barra"><button id="b-izq" aria-label="Girar a la izquierda" title="Girar a la izquierda">↺</button>
-<button id="b-der" aria-label="Girar a la derecha" title="Girar a la derecha">↻</button>
-<button id="b-mas" aria-label="Acercar" title="Acercar">+</button><button id="b-menos" aria-label="Alejar" title="Alejar">−</button>
-<button id="b-reset">Restablecer</button><button id="b-prev">‹ Cuerda</button><button id="b-next">Cuerda ›</button>
-<span id="ayuda" class="pista"><span class="fino">Arrastra para girar; con Mayús o clic derecho, desplazas. Las flechas
-recorren las cuerdas; tras un clic, la rueda acerca.</span><span class="grueso">Desliza de lado para girar; con dos
-dedos, acercas.</span></span></div>
-<p id="lectura" aria-live="polite">{inicio}</p>{paso}<p class="nota">{"".join(nota)}</p></div>
+<style>{CSS}</style></head><body><div id="v"></div>
 <script type="application/json" id="datos">{datos}</script>
-<script type="module">{JS}</script></body></html>"""
+<script type="module">{JS}</script>
+<script type="module">globalThis.montarVitrina(document.getElementById('v'),
+  JSON.parse(document.getElementById('datos').textContent));</script></body></html>"""
 
 
 def mostrar(st, filas: list[dict], modo: str = "vitrina", resumen: str = "", alto: int = 600):
