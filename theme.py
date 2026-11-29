@@ -29,7 +29,8 @@ CSS = f"""
 h1, h2, h3, h4 {{ font-optical-sizing: auto; letter-spacing: -0.005em; }}
 h2 {{ line-height: 1.15 !important; max-width: 44ch; }}
 [data-testid="stHeader"] {{ background: transparent; pointer-events: none; }}
-[data-testid="stHeader"] * {{ pointer-events: auto; }}
+[data-testid="stHeader"] * {{ pointer-events: none; }}
+[data-testid="stHeader"] :is(button, a) {{ pointer-events: auto; }}
 [data-testid="stMainBlockContainer"] {{ padding-top: 0; max-width: 1280px; }}
 [data-testid="stIFrame"] {{ display: block; width: 100%; border: 0; }}
 #metodo {{ scroll-margin-top: 3.5rem; }}
