@@ -21,6 +21,14 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
    Son compatibles con el género del modelo, pero no exclusivas de Huánuco (ver «Otros patrones» y «De la historia a la matemática»).
 3. **El mejor candidato a una estructura de Huánuco es QU0225**, que reproduce el patrón de las cuerdas 7–12 en proporciones (análisis secundario; ver «Otros patrones»).
 
+**Lo que piden las bases (resultado esperado) y dónde está:**
+
+| Resultado esperado | Qué entregamos |
+|---|---|
+| Firma validada respecto del modelo etnohistórico | La regla R6 reconoce la ficha de Huánuco (p = 0,001). Encuentra el 79,5 % de las copias con ruido escondidas en fichas reales, y el 100 % si la copia no se funde por color con sus vecinas. Sin patrón da falsos positivos el 2,3 % de las veces |
+| Candidatos priorizados con evidencia para un arqueólogo | QU0225 (patrón de las cuerdas 7–12, D6 = 0,044; 3 piezas frente a 0,011 al azar, p = 0,001, exploratorio). Top 5 por distancia, con cuerdas, proporciones y comparación del 5.º con el 6.º |
+| Demostración de que el hallazgo no es casualidad | 1.000 mezclas por prueba. Lo específico de Huánuco no supera al azar (0 frente a 0,28) y tampoco lo hace un k-NN calibrado. Las regularidades del registro decimal sí lo superan (H1, H3, H4a y H5; p con Holm = 0,006) |
+
 ## Plan de análisis (fijado antes de correr la prueba sobre el corpus)
 **Pregunta (nivel 3):** ¿las correspondencias con el modelo de Huánuco aparecen más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha?
 
@@ -47,7 +55,7 @@ En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo d
 - Poder por inyección: las cuerdas 7–21 de Huánuco, con ±20 % de ruido, insertadas en una posición al azar de 200 fichas reales elegidas al azar (semilla 0); fracción detectada con δ = 0,10 frente a la tasa sin inyección.
 - La regla de dos bloques de 2.000 (por ficha y con vacío = bloque incompleto) queda como comparación.
 
-**Transparencia:** antes de fijar este plan exploramos el corpus con un prototipo y varios δ (0,05 a 0,20). Por eso δ no se elige mirando el corpus: se calibró sólo con Huánuco y queda fijado aquí antes de correr la prueba final.
+**Transparencia:** antes de fijar este plan exploramos el corpus con un prototipo y varios δ (0,05 a 0,20). Por eso δ no se elige mirando el corpus: se calibró sólo con Huánuco y queda fijado aquí antes de correr la prueba final. Es verificable en el historial: el plan está en el commit `f0e92a5` (28-nov, 10:44) y los resultados en el commit siguiente, `f6f2dd8` (10:50).
 
 ## Resultado principal: regla de seis categorías (R6)
 M = 1.000 mezclas, semilla 0. «Piezas» = piezas del corpus (sin QU1001) con D ≤ δ. p = p de exceso; entre paréntesis, el IC 95 % de las mezclas.
@@ -84,6 +92,8 @@ M = 1.000 mezclas, semilla 0. «Piezas» = piezas del corpus (sin QU1001) con D 
 | 6 | QU0435 · 1 | Pachacamac | 0,158 | 157–164 |
 
 El más cercano, QU0059, es una ventana de seis cuerdas sueltas que suma 38 (Huánuco: 1.380): se parece en proporciones, no en escala.
+
+**Por qué el 5.º supera al 6.º.** QU0418 (D = 0,152) y QU0435 (D = 0,158) se separan por 0,006, y la mayor diferencia está en la categoría 3 (pastores). QU0435 coincide exactamente con Huánuco en la 4 (productores: 13 %), pero en la 3 tiene 7 % frente al 17 % de Huánuco, y eso le suma 0,050 a su distancia (a QU0418, 0,016). QU0418 se aleja más en las categorías 4 y 5, pero no lo bastante para perder el puesto. Este orden no es robusto: la ventana de QU0418 suma 14, así que una sola unidad mueve su proporción en ≈ 0,07, diez veces la diferencia. Es una razón más para no leer el top 5 como hallazgo: ninguno llega a δ = 0,10.
 
 ### Alcance del resultado negativo
 Revisión posterior al resultado, con simulaciones y una reimplementación independiente de R6 que coincide ficha por ficha:
