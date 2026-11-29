@@ -94,6 +94,8 @@ def get_datos_cuerda() -> dict:
     ic = {"A": [int(pick("A").ic95_inf), int(pick("A").ic95_sup)], "B": [int(pick("B").ic95_inf), int(pick("B").ic95_sup)],
           "2B": [int(row2.ic95_inf), int(row2.ic95_sup)]}
     evaluables = fich_c[fich_c.estado == "evaluable"]
+    g6 = R["exploratorio_g6"].query("perfil == 'huanuco'")
+    g6 = g6[np.isclose(g6.delta, qc.R6_DELTA)].iloc[0]
 
     if main.p_exceso < 0.05:
         frase = "El orden real de las cuerdas se parece a Huánuco más de lo que daría el azar."
@@ -192,7 +194,9 @@ def get_datos_cuerda() -> dict:
                 [dec(main.p_exceso, 3), "valor p: qué tan seguido el azar iguala o supera al orden real", None],
                 [dec(pos["A"], 3), f"valor p de la propia ficha de Huánuco: {reconoce(pos['A'])}", "huanuco"]],
         limites=[neg,
-                 "<strong>Exploratorio.</strong> Los otros patrones (valores grandes primero, color ligado a la magnitud, "
+                 f"<strong>Exploratorio.</strong> Con las seis categorías delimitadas por grupos registrados en vez de "
+                 f"color, hay {int(g6.N_real)} {'pieza' if int(g6.N_real) == 1 else 'piezas'} frente a {dec(g6.N_azar)} "
+                 f"al azar (p = {dec(g6.p)}). Los otros patrones (valores grandes primero, color ligado a la magnitud, "
                  "patrón 6G) se buscaron después de este resultado.",
                  "<strong>Candidato, no confirmación.</strong> QU0225 es la pieza más cercana a una estructura de Huánuco; "
                  "falta que la revise un arqueólogo."],

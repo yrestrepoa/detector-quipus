@@ -11,7 +11,7 @@
 En 1549 los chupaychos de Huánuco declararon sus servicios al Inca. El modelo del hackatón propone que el registro se ordenó en **dos bloques de 2.000** (estatal 2.000 y local 1.880), y el tramo local se divide en **seis categorías** de servicios con colores alternos. Buscamos esa firma de seis categorías en el corpus Open Quipu y, sobre todo, **medimos si el parecido aparece más en el orden registrado de las cuerdas que al mezclarlas dentro de cada ficha**. La regla original de dos bloques de 2.000 queda como comparación.
 
 **Respuesta corta:**
-1. **Las correspondencias con las cifras de Huánuco son coincidencia.** Con el umbral calibrado sólo con Huánuco hay 0 piezas en el orden real frente a 0,28 en las mezclas (p = 1,00). La comparación independiente del Khipu Field Guide llega a lo mismo. La prueba reconoce la ficha de Huánuco (p = 0,001) y descarta que el corpus tenga dos o más copias bien conservadas del tramo local de 1549. Frente a un registro aislado, dañado o con otras cifras su poder es bajo (ver «Alcance del resultado negativo»).
+1. **Las correspondencias con las cifras de Huánuco son coincidencia.** Con el umbral calibrado sólo con Huánuco hay 0 piezas en el orden real frente a 0,28 en las mezclas (p = 1,00). Si las seis categorías locales se delimitan por grupos registrados en vez de tramos de color, hay 1 frente a 0,38 (p = 0,31). La comparación independiente del Khipu Field Guide llega a lo mismo. La prueba reconoce la ficha de Huánuco (p = 0,001) y descarta que el corpus tenga dos o más copias bien conservadas del tramo local de 1549. Frente a un registro aislado, dañado o con otras cifras su poder es bajo (ver «Alcance del resultado negativo»).
 2. **El corpus sí tiene regularidades verificables, y varias coinciden con la administración decimal que describen las fuentes:**
    - grupos de valores redondos y grupos que suman centenas exactas (pachaka);
    - secciones marcadas por la fijación recto/verso;
@@ -88,6 +88,7 @@ El más cercano, QU0059, es una ventana de seis cuerdas sueltas que suma 38 (Hu�
 ### Alcance del resultado negativo
 Revisión posterior al resultado, con simulaciones y una reimplementación independiente de R6 que coincide ficha por ficha:
 - **No es un error de código ni una regla demasiado estricta.** Con 20 variantes de la regla (colores agrupados por familias, sin exigir alternancia, tolerando vacíos, ventanas de 5 o 7 tramos), las fichas evaluables suben de 61 a 390 y, con δ = 0,10, ninguna variante de seis categorías supera al azar (p ≥ 0,30).
+- **Tampoco depende de delimitar las categorías por color.** Si las seis categorías locales se toman como seis grupos registrados seguidos (`okr_group_id`), con δ = 0,10 hay 1 pieza frente a 0,38 al azar (p = 0,31). Con δ = 0,15 y 0,20 aparecen 8 y 32 piezas (p ≤ 0,012), pero seis partes iguales encuentran más (39 y 51). Esta regla, además, no reconoce el modelo: con sus grupos oficiales, QU1001 queda a D = 0,155 de su propio perfil, más lejos que del perfil plano (0,144). La pieza más cercana es QU0465 (D = 0,064). Es una sensibilidad fijada antes de correrla, pero posterior al resultado principal (`exploratorio/g6.py`).
 - **La prueba está bien calibrada y es conservadora.** En 300 pseudo-corpus sin patrón da p < 0,05 el 2,3 % de las veces. Por eso p = 1 es también el resultado más común cuando no hay nada (73 %), y lo que pesa es el poder.
 - **Poder:**
 
@@ -100,7 +101,7 @@ Revisión posterior al resultado, con simulaciones y una reimplementación indep
 
 - **Era esperable:**
   - El corpus es mayormente costero (37,5 % sin procedencia) y no tiene piezas de Huánuco ni de la sierra central.
-  - El Khipu Field Guide comparó las listas de los chupaychos de *Textos Andinos* (m_04 y m_05) con su corpus y no halló quipus similares.
+  - El Khipu Field Guide comparó con su corpus las listas de los chupaychos de *Textos Andinos* (m_04 y m_05) y las de otra visita de 1549 ordenada por La Gasca, la del repartimiento de Nicolás de Ribera en Guaura y Canta (m_57 a m_59; Pärssinen y Kiviharju 2010, doc. 36). No halló quipus similares en ninguna.
   - El modelo pide «estructuras comparables», no repetir cifras.
   - El vector de seis cifras depende de la reconstrucción. Con la lectura de Murra (1983) sobre la minería, el perfil se mueve D = 0,085, del tamaño del umbral.
   - Los colores de la ficha son ilustrativos: en las diapositivas 5–7 aparecen invertidos.
@@ -151,7 +152,7 @@ Se plantearon después del resultado negativo de R6, así que son **exploratorio
 - La asimetría «decreciente frente a creciente» sí es clara (p ≤ 0,002).
 - También se confirmaron más pares vecinos de valores iguales que al azar (2.700 frente a 1.757) y más cambios de color en los límites de grupo (21,6 % frente a 15,7 %); ambos p = 0,001.
 
-**3. Patrón «6G»: cuerdas 7–12 de Huánuco** (`exploratorio/patron_6g.py`, plan de las 13:18). Se buscó la estructura a · b · a · b · c · d, con las 4 primeras de un color y las 2 siguientes de otro; valen cualquier cantidad y cualquier par de colores. Las proporciones se comparan con 120 · 60 · 120 · 60 · 400 · 40, con δ6 = 0,15 calibrado sólo con Huánuco. Falta que Alejo Rojas confirme que «6G» se refiere a las cuerdas 7–12.
+**3. Patrón «6G»: cuerdas 7–12 de Huánuco** (`exploratorio/patron_6g.py`, plan de las 13:18). Se buscó la estructura a · b · a · b · c · d, con las 4 primeras de un color y las 2 siguientes de otro; valen cualquier cantidad y cualquier par de colores. Las proporciones se comparan con 120 · 60 · 120 · 60 · 400 · 40, con δ6 = 0,15 calibrado sólo con Huánuco. Falta que Alejo Rojas confirme que «6G» se refiere a las cuerdas 7–12. Es una de las tres lecturas de «6G» que probamos; las otras dos son R6 (las seis categorías locales por tramos de color) y G6 (por grupos registrados; ver «Alcance del resultado negativo»).
 
 | Versión | Orden real | Azar (control A) | p |
 |---|---|---|---|
@@ -297,9 +298,10 @@ Además del análisis base (suma por grupos, corte en dos bloques, puntaje y per
 - Si las categorías se marcaban con tramos de color contiguos y alternos: un registro del mismo género con otra convención de color no se detectaría, y cuando las cuerdas vecinas comparten color la detección baja al 49 %.
 - Sólo 61 de 587 fichas son evaluables con R6; la respuesta vale para esa parte del corpus.
 - En el dibujo de la diapositiva 6 los colores AB y W de las cuerdas 7–21 aparecen invertidos respecto de la ficha; R6 sólo exige que alternen dos colores, así que no le afecta.
-- Si «6G» designa las cuerdas 7–12; falta que lo confirme Alejo Rojas.
+- Qué designa «6G». Lo probamos en tres lecturas: las seis categorías locales por tramos de color (R6) o por grupos registrados (G6), y las cuerdas 7–12 (patrón «6G»). Falta que Alejo Rojas confirme cuál es.
 - Si los patrones exploratorios ya están descritos en la literatura. La relación entre color y magnitud recuerda la distinción de Hyland entre bandas y seriación; no la revisamos a fondo.
 - Las citas de Murra (1983) se cotejaron sobre el escaneo. No pudimos consultar Julien (1988) ni el texto completo de Hyland, Ware y Clark (2014).
+- Un segundo modelo de la misma época. La visita de 1549 del repartimiento de Nicolás de Ribera trae un censo de Guaura por pueblo y condición que, según sus editores, sigue la forma de un registro de quipu (Pärssinen y Kiviharju, *Textos andinos*, t. II, 2010, p. 294), y el corpus tiene 8 piezas atribuidas a Huaura y Huacho. No lo probamos con una regla fijada de antemano. La lista de tributo de Canta al Inca no sirve como perfil: mezcla unidades, y dos transcripciones secundarias asignan las cifras a productos distintos.
 - Una coincidencia numérica no es una traducción ni prueba que el quipu registre servicios al Inca.
 
 ## Uso del corpus
@@ -323,6 +325,7 @@ python exploratorio/secuencia.py          # otros patrones: secuencia, color/gru
 python exploratorio/secuencia_robustez.py # comprobaciones post hoc de la secuencia (≈ 1 min)
 python exploratorio/patrones.py           # descubrimiento y confirmación en dos mitades (≈ 4 min)
 python exploratorio/patron_6g.py          # patrón de las cuerdas 7–12 (≈ 3 min)
+python exploratorio/g6.py                 # seis categorías por grupos registrados (unos segundos)
 python exploratorio/etnohistoria.py       # hipótesis de administración decimal (≈ 4 min)
 python exploratorio/etnohistoria_magnitud.py   # comprobación post hoc por magnitud (≈ 1 min)
 ```
@@ -336,7 +339,7 @@ Los CSV del corpus se descargan solos del commit fijo y se verifican con SHA-256
 | `app.py` | App Streamlit: resultado de R6, Huánuco frente al candidato, método de dos bloques (ranking, visor, detector, conclusiones) y taller |
 | `verificar.py` | Comprobaciones con `assert`: caso sintético, ambos modos de vacíos, control positivo, R6, δ y `resultados/` |
 | `resultados/` | Cifras agregadas de la validación (las lee la app) y de los análisis exploratorios (`exploratorio_*.csv`) |
-| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G» e hipótesis etnohistóricas |
+| `exploratorio/` | Análisis exploratorios: otros patrones, secuencia, patrón «6G», sensibilidad G6 e hipótesis etnohistóricas |
 | `taller.py` | Taller del quipucamayoc: convierte números en nudos, dibuja el quipu del usuario y genera retos de lectura |
 | `theme.py` | Estilo visual: paleta de tintes andinos, franjas inspiradas en tocapus, tipografía Alegreya |
 | `notebook/analisis_quipu.ipynb` | El mismo análisis paso a paso, ya ejecutado |
